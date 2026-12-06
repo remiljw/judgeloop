@@ -115,3 +115,22 @@ def test_memory_is_recalled_and_verdicts_saved(folder):
     assert "bug x" in memory.saved[0][1]
     saved = json.loads((report.review_dir / "round-1" / "verdicts.json").read_text())
     assert saved[0]["findings"][0]["issue"] == "bug x"
+
+
+def test_tool_state_in_hidden_folders_is_not_blamed_on_a_judge(folder):
+    def logs_and_caches(cwd, prompt):
+        (cwd / ".system_generated" / "logs").mkdir(parents=True)
+        (cwd / ".system_generated" / "logs" / "transcript.jsonl").write_text("{}\n")
+        (cwd / ".pytest_cache").mkdir()
+        (cwd / ".pytest_cache" / "v").write_text("x\n")
+        return agy_out(verdict(True))
+
+    assert call(folder, FakeAgents(agy=[logs_and_caches])).notes == ()
+
+
+def test_hidden_files_at_the_top_still_count(folder):
+    def meddles(cwd, prompt):
+        (cwd / ".env").write_text("KEY=changed\n")
+        return agy_out(verdict(True))
+
+    assert any(".env" in note for note in call(folder, FakeAgents(agy=[meddles])).notes)

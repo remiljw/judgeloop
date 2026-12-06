@@ -99,7 +99,14 @@ def _head(folder: Path) -> str | None:
 
 
 def _changed(old: dict, new: dict) -> list[str]:
-    return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
+    """Files whose content differs. Hidden folders (.pytest_cache, an agent app's own logs)
+    hold tool state that changes on its own while agents run, so they are left out."""
+    return sorted(path for path in old.keys() | new.keys()
+                  if old.get(path) != new.get(path) and not _in_hidden_folder(path))
+
+
+def _in_hidden_folder(path: str) -> bool:
+    return any(part.startswith(".") for part in path.split("/")[:-1])
 
 
 def _next_step(status: str, verdicts: tuple[Verdict, ...], config: Config, review_id: str) -> str:

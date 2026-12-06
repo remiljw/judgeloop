@@ -185,3 +185,14 @@ def test_one_effort_becomes_each_cli_s_own_flag(name, flags):
     assert argv[start:start + 2] == flags
     assert ADAPTERS[name].command("x", Role.JUDGE, None, None, ()) == [
         a for i, a in enumerate(argv) if i not in (start, start + 1)]
+
+
+@pytest.mark.parametrize("command, shown", [
+    ("cd /very/long/brain/6f1efc48-1a1a-41f8-ada6-15eaba7c7e2c; wc -l a.md", "running wc -l a.md"),
+    ("cd '/a dir' && cd sub && pytest -q", "running pytest -q"),
+    ('cd "/a dir" && ls', "running ls"),
+    ("cd /tmp", "running cd /tmp"),
+])
+def test_a_leading_cd_is_left_out_of_the_activity_line(command, shown):
+    event = {"type": "tool_call", "toolName": "run", "status": "pending", "rawInput": {"command": command}}
+    assert activity("grok", event) == shown

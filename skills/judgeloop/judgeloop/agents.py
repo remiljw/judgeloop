@@ -7,6 +7,7 @@ Each adapter knows its CLI's flags for a worker (may edit and run commands) and 
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -77,6 +78,9 @@ def _events(lines: Iterable[str]):
             yield event
 
 
+# `cd <dir> && ` or `cd <dir>; ` before the real command: agents add it to every command,
+# and it would push the command itself past the end of the activity line.
+_LEADING_CD = re.compile(r"""^(?:\s*cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)+""")
 _COMMAND = ("command", "CommandLine")
 _PATH = ("file_path", "target_file", "Path", "AbsolutePath", "path")
 _SEARCH = ("pattern", "query", "Query")
@@ -88,7 +92,7 @@ def _describe(tool: str, args: dict) -> str:
     """One short line for a tool call: running <command>, reading <file> and so on."""
     found = lambda keys: next((str(args[k]) for k in keys if args.get(k)), None)  # noqa: E731
     if command := found(_COMMAND):
-        line = f"running {command}"
+        line = f"running {_LEADING_CD.sub('', command) or command}"
     elif path := found(_PATH):
         edits = any(word in tool.lower() for word in _EDITS)
         line = f"{'editing' if edits else 'reading'} {path}"
