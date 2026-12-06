@@ -87,10 +87,10 @@ def test_codex_failed_turn():
 def test_codex_commands():
     codex = ADAPTERS["codex"]
     assert codex.command("x", Role.WORKER, None, "gpt-6", ("-c", "a=b")) == [
-        "codex", "exec", "--json", "--dangerously-bypass-approvals-and-sandbox",
+        "codex", "exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox",
         "-m", "gpt-6", "-c", "a=b", "x",
     ]
     assert codex.command("x", Role.JUDGE, "t1", None, ()) == [
-        "codex", "exec", "resume", "--json",
+        "codex", "exec", "resume", "--json", "--skip-git-repo-check",
         "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"', "t1", "x",
     ]

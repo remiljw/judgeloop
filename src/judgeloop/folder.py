@@ -32,7 +32,7 @@ def is_git_repo(path: Path) -> bool:
 def run_in_folder(config: Config, task: str, folder: Path, call: Call = run_cli,
                   memory: Memory | None = None, log: Callable[[str], None] = _stderr) -> Report:
     folder = folder.resolve()
-    base = _files(folder)
+    base = file_hashes(folder)
     temp = Path(tempfile.mkdtemp(prefix="judgeloop-"))
     try:
         work = temp / folder.name
@@ -54,7 +54,7 @@ def _init(work: Path) -> None:
     git(work, "commit", "-q", "--allow-empty", "--no-verify", "-m", "judgeloop: folder as found")
 
 
-def _files(root: Path) -> dict[str, str | None]:
+def file_hashes(root: Path) -> dict[str, str | None]:
     """Every file under root, by relative path, with a hash of its content."""
     found = {}
     for dirpath, dirs, names in os.walk(root):
@@ -72,7 +72,7 @@ def _digest(path: Path) -> str | None:
 
 
 def _bring_back(report: Report, folder: Path, base: dict[str, str | None]) -> Report:
-    after = _files(report.worktree)
+    after = file_hashes(report.worktree)
     changed = sorted(rel for rel, digest in after.items() if base.get(rel) != digest)
     deleted = sorted(rel for rel in base if rel not in after)
     result = report.run_dir / "result"

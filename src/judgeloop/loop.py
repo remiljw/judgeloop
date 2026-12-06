@@ -81,14 +81,9 @@ class _Run:
         trace.write_text("\n".join(lines) + "\n")
         return adapter.parse(lines)
 
-    def judge(self, spec: AgentSpec, round_dir: Path, shared: Path,
-              previous: Path | None) -> tuple[Verdict, str | None]:
-        """One judge's verdict for this round, asking once more if none came back.
-
-        The judge reads the round's files from `shared`, a copy inside its working directory.
-        """
+    def judge(self, spec: AgentSpec, round_dir: Path, prompt: str) -> tuple[Verdict, str | None]:
+        """One judge's verdict for this round, asking once more if none came back."""
         slug = spec.label.replace("/", "-")
-        prompt = prompts.judge(self.task, self.config.criteria, shared, self.base, previous)
         session = self.sessions.get((Role.JUDGE, spec.label))
         turn = self.turn(spec, Role.JUDGE, prompt, round_dir / f"judge-{slug}.jsonl", session)
         verdict = parse_verdict(spec.label, turn.text)
@@ -124,12 +119,16 @@ class _Run:
         )
 
 
+def new_run_id() -> str:
+    return f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+
+
 def run_loop(config: Config, task: str, repo: Path, call: Call = run_cli,
              memory: Memory | None = None, log: Callable[[str], None] = _stderr,
              runs: Path | None = None) -> Report:
     """Run the loop in `repo`; run files go under `runs` (default: <repo>/.judgeloop/runs)."""
     repo = repo.resolve()
-    run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+    run_id = new_run_id()
     exclude(repo, "/.judgeloop/")
     run_dir = (runs or repo / ".judgeloop" / "runs") / run_id
     run_dir.mkdir(parents=True)
@@ -178,10 +177,15 @@ def _judge_all(run: _Run, round_dir: Path, n: int) -> tuple[Verdict, ...]:
     shared = run.worktree / ".judgeloop" / "run"
     shutil.copytree(run.run_dir, shared, dirs_exist_ok=True)
     previous = shared / f"round-{n - 1}" / "verdicts.json" if n > 1 else None
+    prompt = prompts.judge(run.task, run.config.criteria, shared / round_dir.name, run.base, previous)
+    return judge_round(run, round_dir, n, prompt)
+
+
+def judge_round(run: _Run, round_dir: Path, n: int, prompt: str) -> tuple[Verdict, ...]:
+    """Every judge reviews in parallel; keep their sessions, save and record the verdicts."""
     run.log(f"round {n}: judged by {', '.join(j.label for j in run.config.judges)}")
     with ThreadPoolExecutor(max_workers=len(run.config.judges)) as pool:
-        results = list(pool.map(lambda j: run.judge(j, round_dir, shared / round_dir.name, previous),
-                                run.config.judges))
+        results = list(pool.map(lambda j: run.judge(j, round_dir, prompt), run.config.judges))
     for spec, (verdict, session) in zip(run.config.judges, results):
         run.sessions[(Role.JUDGE, spec.label)] = session
         run.remember(verdict, n)

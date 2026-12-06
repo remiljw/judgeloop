@@ -80,7 +80,8 @@ def _print_mode(base: tuple[str, ...], worker: tuple[str, ...], judge: tuple[str
 
 def _codex_command(prompt, role, session, model, extra):
     """`codex exec [resume <id>] <prompt>`."""
-    argv = ["codex", "exec", *(["resume"] if session else []), "--json"]
+    # a review can judge a folder that is not a git repository, which codex refuses by default
+    argv = ["codex", "exec", *(["resume"] if session else []), "--json", "--skip-git-repo-check"]
     if role is Role.WORKER:
         argv.append("--dangerously-bypass-approvals-and-sandbox")
     else:

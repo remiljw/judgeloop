@@ -4,6 +4,15 @@ One agent does a task. Other agents judge the work. The judges' findings go back
 worker, the worker fixes them, and the judges look again, until they approve or the
 rounds run out.
 
+There are two ways to use it:
+
+- **Review your own work** (`judgeloop review`): the agent you are already working with
+  is the worker. Ask it, at any point, to have other agents check what it did: "have grok
+  and codex check this". It sends its work to the judges, fixes what they find, and sends
+  it again, until they approve. This is what the plugin does by default.
+- **Hand over a task** (`judgeloop run`): judgeloop starts a worker agent of your choice
+  on a new task, in its own git branch, and loops it with the judges.
+
 The task can be anything an agent can do: code, a report, research with sources, a data
 analysis, a plan, an answer to a question. Any supported agent can be the worker, and any
 can be a judge. The judges are full agents too: they read the files the worker produced,
@@ -15,6 +24,40 @@ git repository: for a plain folder, judgeloop works on a temporary git copy and 
 the result back only when the judges approve (see [Folders without git](#folders-without-git)).
 
 ## How it works
+
+### Review your own work (`judgeloop review`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You
+    participant A as Your agent (the worker)
+    participant J as judgeloop review
+    participant R as Judge agents
+
+    U->>A: "do the task", later "have grok check it"
+    A->>A: do the work in your folder
+    A->>J: task + summary of what it did
+    par each judge
+        J->>R: review prompt: task, summary, how to see the changes, memory
+        R->>R: read the files, run the tests, check facts
+        R-->>J: JSON verdict
+    end
+    alt approved, or out of rounds
+        J-->>A: status and verdicts
+        A-->>U: result
+    else changes requested
+        J-->>A: findings and a review id
+        A->>A: fix the must-fix findings
+        A->>J: --review id + summary of the fixes (judges resume their sessions)
+    end
+```
+
+Each call to `judgeloop review` is one round. The judges review your folder as it is: in a
+git repository they run `git diff <base>` (the commit before the work); in a plain folder
+they get the list of files changed since their last review.
+
+### Hand over a task (`judgeloop run`)
 
 ```mermaid
 flowchart TD
@@ -67,8 +110,12 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    user([you]) --> cli[cli.py<br/>judgeloop run / agents]
+    user([you or your agent]) --> cli[cli.py<br/>judgeloop review / run / agents]
     cli --> config[config.py<br/>judgeloop.toml + flags]
+    cli --> review[review.py<br/>one judging round per call]
+    cli --> folder[folder.py<br/>plain folders: temporary git copy]
+    folder --> loop
+    review --> loop
     cli --> loop[loop.py<br/>rounds, judges, report]
     loop --> prompts[prompts.py<br/>worker and judge prompts]
     loop --> verdict[verdict.py<br/>parse verdicts, quorum]
@@ -91,6 +138,8 @@ flowchart LR
 |--------|------|
 | `cli.py` | Command line, exit codes, printing the outcome |
 | `config.py` | Reading and checking settings once; agent names, rounds, quorum, severity |
+| `review.py` | `judgeloop review`: one round of judging per call, the review's state between calls |
+| `folder.py` | `judgeloop run` on a folder that is not a git repository: temporary copy, copy back on approval |
 | `loop.py` | The rounds: worker turn, commit, memory, parallel judges, revert, decision, `report.json` |
 | `agents.py` | Each CLI's worker and judge flags, session resume, parsing its streamed JSON |
 | `verdict.py` | The verdict shape, pulling it out of a judge's reply, approval and quorum rules |
@@ -192,8 +241,11 @@ In Antigravity, from a clone of this repository:
 agy plugin install /path/to/judgeloop
 ```
 
-In Grok and Claude Code, type `/judgeloop:run ...`. In Codex and Antigravity, ask for it:
-`Use the judgeloop run skill: "Add a slugify(text) function with tests" --judge grok`.
+You do not need a command: ask your agent in your own words, at any point in a session,
+for example "have grok and codex check what you just did" or "get this reviewed by agy".
+The skill reviews your agent's own work (`judgeloop review`) unless you ask for another
+agent to do a task (`judgeloop run`). In Grok and Claude Code you can also type
+`/judgeloop:run ...`.
 
 When one agent hosts the run, the other agents still start as their own CLI processes,
 each with its own sign-in.
@@ -317,6 +369,30 @@ git worktree remove .judgeloop/worktrees/<run-id>
 ```
 
 `judgeloop agents` lists the supported agents.
+
+### Review work you already did
+
+This is what an agent runs when you ask it to have its work checked; you can run it
+yourself too. The first call names the task and summarizes the work:
+
+```bash
+judgeloop review "Write summary.md: three bullets from facts.txt" --summary "Wrote summary.md" --judge codex
+```
+
+It prints the status (`approved`, `changes_requested` or `rejected`), the verdicts and a
+review id. With `changes_requested` it ends with the findings: fix them, then call again
+with the id and what you changed:
+
+```bash
+judgeloop review --review <id> --summary "Fixed the country, added the third bullet" --judge codex
+```
+
+Each judge resumes its own session, so it remembers its earlier findings. The review ends
+when the judges approve (exit 0) or after `--rounds` rounds (`rejected`, exit 1).
+Reviews are kept in `.judgeloop/reviews/<id>/`. In a git repository the judges diff
+against `HEAD` at the first call; if the work is already committed, pass
+`--base <the commit before it>`. Review mode does not change your files: if a judge
+edits one anyway, the output says which.
 
 ### Folders without git
 

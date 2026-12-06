@@ -81,3 +81,48 @@ def test_without_git_installed_it_says_so_and_exits_2(tmp_path, monkeypatch, cap
     monkeypatch.setenv("PATH", str(tmp_path))
     assert main(["run", "t", "--repo", str(tmp_path), "--judge", "agy", "--no-memory"]) == 2
     assert "judgeloop needs git" in capsys.readouterr().err
+
+
+class FakeReview:
+    def __init__(self, status, error=None):
+        self.status, self.error, self.seen = status, error, None
+
+    def __call__(self, config, task, repo, summary, review_id=None, base=None, memory=None, log=None):
+        from judgeloop.review import ReviewReport
+        if self.error:
+            raise self.error
+        self.seen = (config, task, repo, summary, review_id, base, memory)
+        verdict = Verdict("agy", self.status == "approved", "checked", (Finding(Severity.MAJOR, "too short"),))
+        next_step = "fix it, then --review r1" if self.status == "changes_requested" else ""
+        return ReviewReport(self.status, 1, 3, "r1", Path("/r/r1"), (verdict,), ("a note",), next_step)
+
+
+def test_review_passes_the_work_and_prints_the_next_step(tmp_path, capsys):
+    fake = FakeReview("changes_requested")
+    code = main(["review", "write an essay", "--summary", "wrote essay.md", "--repo", str(tmp_path),
+                 "--judge", "grok", "--base", "abc", "--no-memory"], review=fake)
+
+    config, task, repo, summary, review_id, base, memory = fake.seen
+    assert code == 1
+    assert (task, repo, summary, review_id, base, memory) == (
+        "write an essay", tmp_path.resolve(), "wrote essay.md", None, "abc", None)
+    assert [j.label for j in config.judges] == ["grok"]
+    out = capsys.readouterr().out
+    assert "status: changes_requested (round 1 of 3)" in out and "review: r1" in out
+    assert "major: too short" in out and "note: a note" in out
+    assert out.rstrip().endswith("fix it, then --review r1")
+
+
+def test_a_later_review_round_needs_no_task_and_approval_exits_0(tmp_path):
+    fake = FakeReview("approved")
+    code = main(["review", "--review", "r1", "--summary", "fixed", "--repo", str(tmp_path),
+                 "--judge", "agy", "--no-memory"], review=fake)
+    assert code == 0 and fake.seen[1] is None and fake.seen[4] == "r1"
+
+
+def test_a_review_error_exits_2(tmp_path, capsys):
+    from judgeloop.review import ReviewError
+    fake = FakeReview("approved", error=ReviewError("no review r9"))
+    code = main(["review", "--review", "r9", "--summary", "x", "--repo", str(tmp_path),
+                 "--judge", "agy", "--no-memory"], review=fake)
+    assert code == 2 and "no review r9" in capsys.readouterr().err
