@@ -3,7 +3,7 @@
   "name": "judgeloop",
   "description": "judgeloop: one agent works, other agents judge, until they approve.",
   "owner": {
-    "name": "judgeloop"
+    "name": "remiljw"
   },
   "plugins": [
     {
@@ -11,7 +11,12 @@
       "description": "Have other agents verify any agent's work - code, writing, research, data - in a worker/judge loop across the claude, agy, grok and codex CLIs, with claude-mem as shared memory.",
       "source": "./",
       "category": "development",
-      "keywords": ["llm-judge", "verification", "review", "multi-agent"]
+      "keywords": [
+        "llm-judge",
+        "verification",
+        "review",
+        "multi-agent"
+      ]
     }
   ]
 }

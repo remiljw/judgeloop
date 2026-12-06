@@ -45,7 +45,7 @@ The skill folder carries judgeloop itself and runs it with any Python 3.11+ on y
 **For all your agents at once**, with [skills](https://github.com/vercel-labs/skills):
 
 ```bash
-npx skills add <owner>/judgeloop -g
+npx skills add remiljw/judgeloop -g
 ```
 
 It finds the agents installed on your machine and installs the skill for each. To pick
@@ -57,7 +57,7 @@ them yourself, add `-a claude-code -a codex -a grok -a antigravity` (any of them
 Claude Code:
 
 ```
-/plugin marketplace add <owner>/judgeloop
+/plugin marketplace add remiljw/judgeloop
 ```
 
 ```
@@ -73,7 +73,7 @@ claude --plugin-dir /path/to/judgeloop
 Codex:
 
 ```bash
-codex plugin marketplace add <owner>/judgeloop
+codex plugin marketplace add remiljw/judgeloop
 ```
 
 ```bash
@@ -83,7 +83,7 @@ codex plugin add judgeloop@judgeloop
 Grok (Grok also loads plugins you installed in Claude Code):
 
 ```bash
-grok plugin install <owner>/judgeloop
+grok plugin install remiljw/judgeloop
 ```
 
 Antigravity, from a clone of this repository:
