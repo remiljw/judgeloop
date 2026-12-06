@@ -35,6 +35,6 @@ A judge (or a worker, with `--worker`) is written `agent[:model][:effort]`:
   the user's words onto these ("medium thinking" is `medium`, "think hard" is `high`,
   "maximum" is `max`). judgeloop passes it to each agent in that agent's own way.
 
-Leave out a part to use the agent's default; keep the colons in between only when a
-later part follows. Examples: `claude:claude-opus-5-5:medium`, `claude:opus`,
+Leave out the model to use the agent's default model, and the effort for `medium`; keep
+the colons in between only when a later part follows. Examples: `claude:claude-opus-5-5:medium`, `claude:opus`,
 `claude:high` (default model, high effort), `codex::xhigh`, `grok`.

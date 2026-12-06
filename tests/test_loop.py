@@ -115,7 +115,8 @@ def test_findings_go_back_to_the_worker_until_the_judge_approves(repo):
     assert (report.status, report.rounds) == ("approved", 2)
     second_worker_prompt = agents.prompts("claude")[1]
     assert "missing test" in second_worker_prompt
-    assert agents.argvs("claude")[1][-2:] == ["--resume", "w1"]
+    resumed = agents.argvs("claude")[1]
+    assert resumed[resumed.index("--resume") + 1] == "w1"
     assert agents.argvs("agy")[1][agents.argvs("agy")[1].index("--conversation") + 1] == "a1"
 
 
@@ -256,3 +257,12 @@ def test_what_each_agent_does_is_logged_as_it_happens(repo):
     assert "agy: still working (1m 5s)" in log
     trace = (report.run_dir / "round-1" / "judge-agy.jsonl").read_text().splitlines()
     assert trace == [tool, tool, *agy_out(verdict(True))]
+
+
+def test_every_agent_thinks_at_medium_unless_told_otherwise(repo):
+    agents = FakeAgents(claude=[writes("hello.py", "x\n")], agy=[says(agy_out(verdict(True)))])
+    run_loop(Config(worker=AgentSpec("claude"), judges=(AgentSpec("agy", effort="high"),), memory=False),
+             "add hello.py", repo, call=agents, log=lambda msg: None)
+    worker, judge = agents.argvs("claude")[0], agents.argvs("agy")[0]
+    assert worker[worker.index("--effort") + 1] == "medium"
+    assert judge[judge.index("--effort") + 1] == "high"

@@ -85,6 +85,12 @@ def test_an_unknown_effort_is_rejected():
         AgentSpec("claude", effort="turbo")
 
 
-def test_the_label_names_model_and_effort():
-    assert AgentSpec("claude", "opus", effort="medium").label == "claude/opus/medium"
-    assert AgentSpec("claude", effort="medium").label == "claude/medium"
+def test_the_effort_is_medium_unless_set():
+    assert AgentSpec("claude").effort == "medium"
+    assert load(None, judges=["claude:opus"]).judges[0].effort == "medium"
+
+
+def test_the_label_names_the_model_and_an_effort_other_than_medium():
+    assert AgentSpec("claude", "opus", effort="high").label == "claude/opus/high"
+    assert AgentSpec("claude", effort="low").label == "claude/low"
+    assert AgentSpec("claude", "opus").label == "claude/opus"

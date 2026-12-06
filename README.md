@@ -199,8 +199,8 @@ chooses and tells you which one it picked.
 words: "have grok and claude opus 5.5 on medium check it". The skill writes each judge as
 `agent:model:effort` (here `claude:claude-opus-5-5:medium`). The model is that agent's
 own model name (`opus` alone means the latest Opus). The effort is `low`, `medium`,
-`high`, `xhigh` or `max`, the same for every agent. Leave either out for the agent's
-default.
+`high`, `xhigh` or `max`, the same for every agent. Leave the model out for the agent's
+default model; leave the effort out for `medium`.
 If you name none, the skill uses your saved default judges, and if you have none, it
 asks you, offering the agents installed on your machine except the one you are talking
 to. It can save your answer as your default: in `~/.config/judgeloop/judgeloop.toml`
@@ -438,7 +438,8 @@ model = "grok-build"
 
 On the command line an agent is `agent[:model][:effort]`, for example
 `--judge claude:claude-opus-5-5:medium`, `--judge claude:haiku`, `--judge codex::high`
-(default model, high effort). In a settings table, use `effort = "medium"`. The effort
+(default model, high effort). In a settings table, use `effort = "high"`. Without an
+effort, every agent thinks at `medium`, whatever its own default is. The effort
 is written the same way for every agent; judgeloop passes it on as that CLI's own flag
 (`--effort` for claude and agy, `--reasoning-effort` for grok,
 `-c model_reasoning_effort=...` for codex).

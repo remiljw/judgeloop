@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .agents import ADAPTERS, EFFORTS
+
+# Every agent thinks at this effort unless the user sets another, so judges behave alike
+# whatever each CLI's own default is.
+DEFAULT_EFFORT = "medium"
 from .verdict import Quorum, Severity
 
 
@@ -21,18 +25,19 @@ class AgentSpec:
     name: str
     model: str | None = None
     args: tuple[str, ...] = ()
-    effort: str | None = None
+    effort: str = DEFAULT_EFFORT
 
     def __post_init__(self):
         if self.name not in ADAPTERS:
             known = ", ".join(sorted(ADAPTERS))
             raise ConfigError(f"unknown agent {self.name!r}; known agents: {known}")
-        if self.effort is not None and self.effort not in EFFORTS:
+        if self.effort not in EFFORTS:
             raise ConfigError(f"unknown effort {self.effort!r}; use one of: {', '.join(EFFORTS)}")
 
     @property
     def label(self) -> str:
-        return "/".join(part for part in (self.name, self.model, self.effort) if part)
+        effort = self.effort if self.effort != DEFAULT_EFFORT else None
+        return "/".join(part for part in (self.name, self.model, effort) if part)
 
 
 @dataclass(frozen=True)
@@ -110,7 +115,7 @@ def parse_agent(raw: object) -> AgentSpec:
         return AgentSpec(name, model or None)
     if isinstance(raw, dict):
         return AgentSpec(str(raw.get("agent")), raw.get("model"), tuple(raw.get("args", ())),
-                         raw.get("effort"))
+                         raw.get("effort") or DEFAULT_EFFORT)
     raise ConfigError(f"an agent is a name or a table, not {raw!r}")
 
 
