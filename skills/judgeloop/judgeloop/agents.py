@@ -27,6 +27,10 @@ class Turn:
     ok: bool
 
 
+# Thinking effort, written the same way for every agent; each adapter turns it into its
+# CLI's own flag.
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
 Build = Callable[[str, Role, "str | None", "str | None", Sequence[str]], list[str]]
 
 
@@ -36,6 +40,7 @@ class Adapter:
     build: Build
     parse_event: Callable[[dict, Turn], Turn]
     tool_call: Callable[[dict], "tuple[str, dict] | None"]
+    effort_flag: Callable[[str], list[str]]
 
     def command(
         self,
@@ -44,8 +49,10 @@ class Adapter:
         session: str | None,
         model: str | None,
         extra: Sequence[str],
+        effort: str | None = None,
     ) -> list[str]:
-        return self.build(prompt, role, session, model, extra)
+        flags = self.effort_flag(effort) if effort else []
+        return self.build(prompt, role, session, model, [*flags, *extra])
 
     def parse(self, lines: Iterable[str]) -> Turn:
         turn = Turn(session=None, text="", ok=False)
@@ -232,6 +239,7 @@ ADAPTERS: dict[str, Adapter] = {
             ),
             parse_event=_claude,
             tool_call=_claude_tool,
+            effort_flag=lambda level: ["--effort", level],
         ),
         Adapter(
             name="agy",
@@ -247,6 +255,7 @@ ADAPTERS: dict[str, Adapter] = {
             ),
             parse_event=_antigravity,
             tool_call=_antigravity_tool,
+            effort_flag=lambda level: ["--effort", level],
         ),
         Adapter(
             name="grok",
@@ -261,7 +270,11 @@ ADAPTERS: dict[str, Adapter] = {
             ),
             parse_event=_grok,
             tool_call=_grok_tool,
+            effort_flag=lambda level: ["--reasoning-effort", level],
         ),
-        Adapter(name="codex", build=_codex_command, parse_event=_codex, tool_call=_codex_tool),
+        Adapter(
+            name="codex", build=_codex_command, parse_event=_codex, tool_call=_codex_tool,
+            effort_flag=lambda level: ["-c", f'model_reasoning_effort="{level}"'],
+        ),
     )
 }

@@ -121,7 +121,7 @@ class _Run:
 
     def turn(self, spec: AgentSpec, role: Role, prompt: str, trace: Path, session: str | None) -> Turn:
         adapter = ADAPTERS[spec.name]
-        argv = adapter.command(prompt, role, session, spec.model, spec.args)
+        argv = adapter.command(prompt, role, session, spec.model, spec.args, spec.effort)
         last: list[str | None] = [None]
 
         with trace.open("w") as out:

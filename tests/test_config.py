@@ -61,3 +61,30 @@ def test_the_user_settings_file_follows_xdg(tmp_path, monkeypatch):
     monkeypatch.delenv("XDG_CONFIG_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
     assert user_config_path() == tmp_path / ".config" / "judgeloop" / "judgeloop.toml"
+
+
+@pytest.mark.parametrize("raw, spec", [
+    ("claude:claude-opus-5-5:medium", AgentSpec("claude", "claude-opus-5-5", effort="medium")),
+    ("claude:opus", AgentSpec("claude", "opus")),
+    ("claude:high", AgentSpec("claude", effort="high")),
+    ("codex::xhigh", AgentSpec("codex", effort="xhigh")),
+    ("grok", AgentSpec("grok")),
+])
+def test_an_agent_is_written_agent_model_effort(raw, spec):
+    assert load(None, judges=[raw]).judges == (spec,)
+
+
+def test_effort_can_be_set_in_a_settings_table(tmp_path):
+    path = tmp_path / "judgeloop.toml"
+    path.write_text('[[judges]]\nagent = "grok"\nmodel = "grok-build"\neffort = "low"\n')
+    assert load(path).judges == (AgentSpec("grok", "grok-build", effort="low"),)
+
+
+def test_an_unknown_effort_is_rejected():
+    with pytest.raises(ConfigError, match="effort"):
+        AgentSpec("claude", effort="turbo")
+
+
+def test_the_label_names_model_and_effort():
+    assert AgentSpec("claude", "opus", effort="medium").label == "claude/opus/medium"
+    assert AgentSpec("claude", effort="medium").label == "claude/medium"

@@ -137,7 +137,7 @@ def _parser() -> argparse.ArgumentParser:
     shared.add_argument("--repo", default=".", help="folder or git repository to work in (default: .)")
     shared.add_argument("--config", help="TOML settings (default: <repo>/judgeloop.toml if present); "
                         "your user settings in ~/.config/judgeloop/judgeloop.toml apply first")
-    shared.add_argument("--judge", action="append", help="judge agent (repeat for more), agent or agent:model")
+    shared.add_argument("--judge", action="append", help="judge agent (repeat for more): agent[:model][:effort], effort low|medium|high|xhigh|max")
     shared.add_argument("--rounds", type=int, help="most review rounds (default 3)")
     shared.add_argument("--quorum", choices=["any", "all", "majority"], help="judges needed to approve")
     shared.add_argument("--block-on", choices=["minor", "major", "critical"],
@@ -153,7 +153,7 @@ def _parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", parents=[shared],
                               help="a worker agent does a task; the judges review it in a loop")
     run.add_argument("task", help="what the worker should do")
-    run.add_argument("--worker", help="worker agent, as agent or agent:model")
+    run.add_argument("--worker", help="worker agent: agent[:model][:effort]")
     review = commands.add_parser("review", parents=[shared], help=(
         "judge work you (an agent) already did: one round per call; fix the findings "
         "and call again with --review"))

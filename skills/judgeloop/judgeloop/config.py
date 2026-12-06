@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .agents import ADAPTERS
+from .agents import ADAPTERS, EFFORTS
 from .verdict import Quorum, Severity
 
 
@@ -21,15 +21,18 @@ class AgentSpec:
     name: str
     model: str | None = None
     args: tuple[str, ...] = ()
+    effort: str | None = None
 
     def __post_init__(self):
         if self.name not in ADAPTERS:
             known = ", ".join(sorted(ADAPTERS))
             raise ConfigError(f"unknown agent {self.name!r}; known agents: {known}")
+        if self.effort is not None and self.effort not in EFFORTS:
+            raise ConfigError(f"unknown effort {self.effort!r}; use one of: {', '.join(EFFORTS)}")
 
     @property
     def label(self) -> str:
-        return f"{self.name}/{self.model}" if self.model else self.name
+        return "/".join(part for part in (self.name, self.model, self.effort) if part)
 
 
 @dataclass(frozen=True)
@@ -98,12 +101,16 @@ def load(paths: Path | None | Sequence[Path | None], **overrides) -> Config:
 
 
 def parse_agent(raw: object) -> AgentSpec:
-    """`name`, `name:model`, or a table with agent, model and args."""
+    """`agent[:model][:effort]`, or a table with agent, model, effort and args."""
     if isinstance(raw, str):
         name, _, model = raw.partition(":")
+        head, _, last = model.rpartition(":")
+        if last in EFFORTS:
+            return AgentSpec(name, head or None, effort=last)
         return AgentSpec(name, model or None)
     if isinstance(raw, dict):
-        return AgentSpec(str(raw.get("agent")), raw.get("model"), tuple(raw.get("args", ())))
+        return AgentSpec(str(raw.get("agent")), raw.get("model"), tuple(raw.get("args", ())),
+                         raw.get("effort"))
     raise ConfigError(f"an agent is a name or a table, not {raw!r}")
 
 

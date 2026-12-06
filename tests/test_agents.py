@@ -171,3 +171,17 @@ def test_codex_commands_not_wrapped_in_a_shell_are_shown_as_they_are():
     assert run("ls -la") == "running ls -la"
     assert run("sh -lc 'unclosed") == "running sh -lc 'unclosed"
     assert activity("codex", {"type": "item.started", "item": {"type": "reasoning"}}) is None
+
+
+@pytest.mark.parametrize("name, flags", [
+    ("claude", ["--effort", "high"]),
+    ("agy", ["--effort", "high"]),
+    ("grok", ["--reasoning-effort", "high"]),
+    ("codex", ["-c", 'model_reasoning_effort="high"']),
+])
+def test_one_effort_becomes_each_cli_s_own_flag(name, flags):
+    argv = ADAPTERS[name].command("x", Role.JUDGE, None, None, (), effort="high")
+    start = next(i for i, arg in enumerate(argv) if argv[i:i + 2] == flags)
+    assert argv[start:start + 2] == flags
+    assert ADAPTERS[name].command("x", Role.JUDGE, None, None, ()) == [
+        a for i, a in enumerate(argv) if i not in (start, start + 1)]

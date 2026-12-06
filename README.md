@@ -195,9 +195,12 @@ verdicts and the branch, with the commands to merge it. It does not merge for yo
 starting with it: `/judgeloop review ...`, `/judgeloop run ...`. Otherwise `/judgeloop`
 chooses and tells you which one it picked.
 
-**Choosing the judges and their models.** Name them in your request: "have grok and
-`claude:opus` check it". A model is written `agent:model`, using that agent's own model
-names (for example `opus` or `haiku` for claude; leave it out for the agent's default).
+**Choosing the judges, their models and how hard they think.** Name them in your own
+words: "have grok and claude opus 5.5 on medium check it". The skill writes each judge as
+`agent:model:effort` (here `claude:claude-opus-5-5:medium`). The model is that agent's
+own model name (`opus` alone means the latest Opus). The effort is `low`, `medium`,
+`high`, `xhigh` or `max`, the same for every agent. Leave either out for the agent's
+default.
 If you name none, the skill uses your saved default judges, and if you have none, it
 asks you, offering the agents installed on your machine except the one you are talking
 to. It can save your answer as your default: in `~/.config/judgeloop/judgeloop.toml`
@@ -433,7 +436,12 @@ agent = "grok"
 model = "grok-build"
 ```
 
-On the command line an agent is `name` or `name:model`, for example `--judge claude:haiku`.
+On the command line an agent is `agent[:model][:effort]`, for example
+`--judge claude:claude-opus-5-5:medium`, `--judge claude:haiku`, `--judge codex::high`
+(default model, high effort). In a settings table, use `effort = "medium"`. The effort
+is written the same way for every agent; judgeloop passes it on as that CLI's own flag
+(`--effort` for claude and agy, `--reasoning-effort` for grok,
+`-c model_reasoning_effort=...` for codex).
 
 A judge approves when its verdict says `"approved": true` **and** it raised no finding at
 or above `block_on`. A judge that returns no readable verdict is asked once more; if it

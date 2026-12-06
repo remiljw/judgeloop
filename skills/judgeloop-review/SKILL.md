@@ -1,7 +1,7 @@
 ---
 name: judgeloop-review
 description: "Have other agents (claude, agy, grok, codex) judge the work you did in this session until they approve; you fix their findings. Code, writing, research, data, anything. Use when the user asks to have your work checked, verified, reviewed or judged by other agents."
-argument-hint: "[\"<task>\"] [--judge agent[:model]]... [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
+argument-hint: "[\"<task>\"] [--judge agent[:model][:effort]]... [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
 ---
 
 Review the work you did in this session with judgeloop, for this request: $ARGUMENTS
