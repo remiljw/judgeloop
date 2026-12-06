@@ -1,7 +1,7 @@
 {
   "name": "judgeloop",
   "version": "0.1.0",
-  "description": "Any coding agent works, any other coding agents judge it: findings go back to the worker until the judges approve. Drives the claude, agy and grok CLIs; claude-mem is the shared memory.",
+  "description": "Any coding agent works, any other coding agents judge it: findings go back to the worker until the judges approve. Drives the claude, agy, grok and codex CLIs; claude-mem is the shared memory.",
   "license": "Apache-2.0",
   "keywords": ["llm-judge", "code-review", "multi-agent", "claude-mem", "antigravity", "grok"]
 }
