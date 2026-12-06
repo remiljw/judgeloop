@@ -107,7 +107,7 @@ each agent uses its own sign-in, tools, settings and plugins.
 |-------|-----|-----------|----------|
 | `claude` | Claude Code (`claude`) | `--permission-mode bypassPermissions` | `--permission-mode plan` |
 | `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
-| `grok` | Grok Build (`grok`) | `--always-approve` | `--permission-mode plan` |
+| `grok` | Grok Build (`grok`) | `--always-approve` | `--always-approve` |
 | `codex` | Codex CLI (`codex exec`) | `--dangerously-bypass-approvals-and-sandbox` | read-only sandbox, approvals off: reads files and can run read-only commands, such as the tests |
 
 Workers run with permission prompts off, so judgeloop always puts the worker in its own
@@ -422,8 +422,9 @@ directory. git ignores that copy, so it never ends up in a commit.
 - The worker runs without permission prompts. It works in a separate worktree, but it
   can still run any command on your machine. Run judgeloop in a container or VM when the
   task or repository is not trusted.
-- Claude and Grok judges run in plan mode (read-only). An Antigravity judge runs in its
-  default mode, which can run commands, so it can run the tests itself. judgeloop checks
+- Claude judges run in plan mode (read-only) and Codex judges in a read-only sandbox.
+  Antigravity and Grok judges can run commands, so they can run the tests themselves
+  (Grok's headless plan mode refuses every command). judgeloop checks
   the worktree after the judges finish and reverts any file a judge changed; side effects
   of commands outside the worktree are not undone.
 

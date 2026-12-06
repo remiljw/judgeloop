@@ -173,7 +173,9 @@ ADAPTERS: dict[str, Adapter] = {
             build=_print_mode(
                 base=("grok", "--output-format", "streaming-json"),
                 worker=("--always-approve",),
-                judge=("--permission-mode", "plan"),
+                # headless plan mode refuses every command, so a judge could not run the
+                # tests; judge edits are reverted after each round
+                judge=("--always-approve",),
                 resume_flag="-r",  # -s only names a new session; -r resumes one
                 model_flag="-m",
             ),

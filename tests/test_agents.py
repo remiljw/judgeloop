@@ -68,7 +68,7 @@ def test_grok_commands():
         "grok", "-p", "x", "--output-format", "streaming-json", "--always-approve",
     ]
     assert grok.command("x", Role.JUDGE, "g1", "grok-build", ()) == [
-        "grok", "-p", "x", "--output-format", "streaming-json", "--permission-mode", "plan",
+        "grok", "-p", "x", "--output-format", "streaming-json", "--always-approve",
         "-r", "g1", "-m", "grok-build",
     ]
 
