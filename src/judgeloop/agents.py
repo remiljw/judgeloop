@@ -128,7 +128,7 @@ ADAPTERS: dict[str, Adapter] = {
             base=("grok", "--output-format", "streaming-json"),
             worker_flags=("--always-approve",),
             judge_flags=("--permission-mode", "plan"),
-            resume_flag="-s",
+            resume_flag="-r",  # -s only names a new session; -r resumes one
             model_flag="-m",
             parse_event=_grok,
         ),
