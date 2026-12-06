@@ -38,8 +38,9 @@ the result back only when the judges approve (see [Folders without git](#folders
 
 ### judgeloop
 
-judgeloop installs as a skill, `judgeloop`, for Claude Code, Codex, Grok and Antigravity.
-The skill folder carries judgeloop itself and runs it with any Python 3.11+ on your
+judgeloop installs as three skills for Claude Code, Codex, Grok and Antigravity:
+`judgeloop`, which picks the mode from your request, and `judgeloop-review` and
+`judgeloop-run`, which go straight to one mode. The `judgeloop` skill folder carries judgeloop itself and runs it with any Python 3.11+ on your
 `PATH` (or the one in `JUDGELOOP_PYTHON`), so there is nothing else to install.
 
 **For all your agents at once**, with [skills](https://github.com/vercel-labs/skills):
@@ -48,9 +49,9 @@ The skill folder carries judgeloop itself and runs it with any Python 3.11+ on y
 npx skills add remiljw/judgeloop -g
 ```
 
-It finds the agents installed on your machine and installs the skill for each. To pick
+It finds the agents installed on your machine and installs the skills for each. To pick
 them yourself, add `-a claude-code -a codex -a grok -a antigravity` (any of them). Without
-`-g`, the skill is installed for the current project only.
+`-g`, the skills are installed for the current project only.
 
 **Or as a plugin, one agent at a time.**
 
@@ -167,8 +168,9 @@ and runs without memory; `--no-memory` turns it off.
 
 Once judgeloop is installed and the agents you want are signed in, talk to your agent
 (Claude Code, Codex, Grok or Antigravity) in your own words, at any point in a session.
-No command is needed. In Claude Code you can also type `/judgeloop ...` (or
-`/judgeloop:judgeloop ...` when installed as a plugin).
+No command is needed. In Claude Code you can also type `/judgeloop ...`,
+`/judgeloop-review ...` or `/judgeloop-run ...` (with a `judgeloop:` prefix when installed
+as a plugin).
 
 **Review your agent's work.** Ask it to have its work checked:
 
@@ -189,8 +191,9 @@ Your agent starts `judgeloop run` in the background: the worker you named does t
 in its own git branch, and the judges loop with it. When it ends, your agent reports the
 verdicts and the branch, with the commands to merge it. It does not merge for you.
 
-**Pick the mode yourself** by starting with it: `/judgeloop review ...` or
-`/judgeloop run ...`. Otherwise the skill chooses and tells you which one it picked.
+**Pick the mode yourself** with `/judgeloop-review ...` or `/judgeloop-run ...`, or by
+starting with it: `/judgeloop review ...`, `/judgeloop run ...`. Otherwise `/judgeloop`
+chooses and tells you which one it picked.
 
 **Choosing the judges and their models.** Name them in your request: "have grok and
 `claude:opus` check it". A model is written `agent:model`, using that agent's own model
@@ -579,7 +582,10 @@ each agent uses its own sign-in, tools, settings and plugins.
 ## Develop
 
 The code lives in `skills/judgeloop/`: the skill folder holds the `judgeloop` package and
-its launcher, `scripts/judgeloop`, so the skill works wherever it is installed.
+its launcher, `scripts/judgeloop`, so the skill works wherever it is installed. The steps
+the skills follow are in the same folder (`judges.md`, `review.md`, `run.md`);
+`skills/judgeloop-review/` and `skills/judgeloop-run/` use them and the launcher from the
+`judgeloop` folder next to them.
 
 ```bash
 uv sync
