@@ -71,3 +71,26 @@ def test_grok_commands():
         "grok", "-p", "x", "--output-format", "streaming-json", "--permission-mode", "plan",
         "-r", "g1", "-m", "grok-build", "--add-dir", "/run",
     ]
+
+
+def test_codex_output_recorded_from_a_real_run():
+    turn = ADAPTERS["codex"].parse(lines("codex.jsonl"))
+    assert turn == Turn(session="01a24906-7288-7bc2-b500-f2e0dde0b571", text="hi", ok=True)
+
+
+def test_codex_failed_turn():
+    events = ['{"type":"thread.started","thread_id":"t1"}',
+              '{"type":"turn.failed","error":{"message":"usage limit"}}']
+    assert ADAPTERS["codex"].parse(events) == Turn(session="t1", text="usage limit", ok=False)
+
+
+def test_codex_commands():
+    codex = ADAPTERS["codex"]
+    assert codex.command("x", Role.WORKER, None, "gpt-6", ("-c", "a=b"), ()) == [
+        "codex", "exec", "--json", "--dangerously-bypass-approvals-and-sandbox",
+        "-m", "gpt-6", "-c", "a=b", "x",
+    ]
+    assert codex.command("x", Role.JUDGE, "t1", None, (), ("/run",)) == [
+        "codex", "exec", "resume", "--json",
+        "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"', "t1", "x",
+    ]

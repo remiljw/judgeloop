@@ -52,4 +52,4 @@ def test_bad_config_exits_2(tmp_path, capsys):
 
 def test_agents_lists_the_adapters(capsys):
     assert main(["agents"]) == 0
-    assert capsys.readouterr().out.split() == ["agy", "claude", "grok"]
+    assert capsys.readouterr().out.split() == ["agy", "claude", "codex", "grok"]

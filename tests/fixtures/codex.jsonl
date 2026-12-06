@@ -1,0 +1,4 @@
+{"type": "thread.started", "thread_id": "01a24906-7288-7bc2-b500-f2e0dde0b571"}
+{"type": "turn.started"}
+{"type": "item.completed", "item": {"id": "item_0", "type": "agent_message", "text": "hi"}}
+{"type": "turn.completed"}

@@ -26,14 +26,13 @@ class Turn:
     ok: bool
 
 
+Build = Callable[[str, Role, "str | None", "str | None", Sequence[str], Sequence[str]], list[str]]
+
+
 @dataclass(frozen=True)
 class Adapter:
     name: str
-    base: tuple[str, ...]
-    worker_flags: tuple[str, ...]
-    judge_flags: tuple[str, ...]
-    resume_flag: str
-    model_flag: str
+    build: Build
     parse_event: Callable[[dict, Turn], Turn]
 
     def command(
@@ -45,16 +44,7 @@ class Adapter:
         extra: Sequence[str],
         add_dirs: Sequence[str],
     ) -> list[str]:
-        argv = [self.base[0], "-p", prompt, *self.base[1:]]
-        argv += self.worker_flags if role is Role.WORKER else self.judge_flags
-        if session:
-            argv += [self.resume_flag, session]
-        if model:
-            argv += [self.model_flag, model]
-        argv += extra
-        for directory in add_dirs:
-            argv += ["--add-dir", directory]
-        return argv
+        return self.build(prompt, role, session, model, extra, add_dirs)
 
     def parse(self, lines: Iterable[str]) -> Turn:
         turn = Turn(session=None, text="", ok=False)
@@ -71,6 +61,38 @@ def _events(lines: Iterable[str]):
             continue
         if isinstance(event, dict):
             yield event
+
+
+def _print_mode(base: tuple[str, ...], worker: tuple[str, ...], judge: tuple[str, ...],
+                resume_flag: str, model_flag: str) -> Build:
+    """CLIs run as `<cli> -p <prompt> [flags]`, resuming with a flag."""
+
+    def build(prompt, role, session, model, extra, add_dirs):
+        argv = [base[0], "-p", prompt, *base[1:]]
+        argv += worker if role is Role.WORKER else judge
+        if session:
+            argv += [resume_flag, session]
+        if model:
+            argv += [model_flag, model]
+        argv += extra
+        for directory in add_dirs:
+            argv += ["--add-dir", directory]
+        return argv
+
+    return build
+
+
+def _codex_command(prompt, role, session, model, extra, add_dirs):
+    """`codex exec [resume <id>] <prompt>`. A read-only judge can read any path, so no add-dirs."""
+    argv = ["codex", "exec", *(["resume"] if session else []), "--json"]
+    if role is Role.WORKER:
+        argv.append("--dangerously-bypass-approvals-and-sandbox")
+    else:
+        argv += ["-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"']
+    if model:
+        argv += ["-m", model]
+    argv += extra
+    return argv + ([session] if session else []) + [prompt]
 
 
 def _claude(event: dict, turn: Turn) -> Turn:
@@ -99,38 +121,59 @@ def _grok(event: dict, turn: Turn) -> Turn:
     return turn
 
 
+def _codex(event: dict, turn: Turn) -> Turn:
+    kind = event.get("type")
+    if kind == "thread.started":
+        return Turn(event.get("thread_id"), turn.text, turn.ok)
+    if kind == "item.completed" and (event.get("item") or {}).get("type") == "agent_message":
+        return Turn(turn.session, str(event["item"].get("text") or ""), turn.ok)
+    if kind == "turn.completed":
+        return Turn(turn.session, turn.text, True)
+    if kind in ("turn.failed", "error"):
+        message = (event.get("error") or {}).get("message") or event.get("message") or ""
+        return Turn(turn.session, str(message), False)
+    return turn
+
+
 ADAPTERS: dict[str, Adapter] = {
     adapter.name: adapter
     for adapter in (
         Adapter(
             name="claude",
-            base=("claude", "--output-format", "stream-json", "--verbose"),
-            worker_flags=("--permission-mode", "bypassPermissions"),
-            judge_flags=("--permission-mode", "plan"),
-            resume_flag="--resume",
-            model_flag="--model",
+            build=_print_mode(
+                base=("claude", "--output-format", "stream-json", "--verbose"),
+                worker=("--permission-mode", "bypassPermissions"),
+                judge=("--permission-mode", "plan"),
+                resume_flag="--resume",
+                model_flag="--model",
+            ),
             parse_event=_claude,
         ),
         Adapter(
             name="agy",
-            base=("agy", "--output-format", "stream-json"),
-            worker_flags=("--dangerously-skip-permissions",),
             # agy's plan mode writes a plan instead of answering, so judges run in the
             # default mode. There it can run commands (tests, for example); the loop
             # reverts any file change, but command side effects outside the worktree stay.
-            judge_flags=(),
-            resume_flag="--conversation",
-            model_flag="--model",
+            build=_print_mode(
+                base=("agy", "--output-format", "stream-json"),
+                worker=("--dangerously-skip-permissions",),
+                judge=(),
+                resume_flag="--conversation",
+                model_flag="--model",
+            ),
             parse_event=_antigravity,
         ),
         Adapter(
             name="grok",
-            base=("grok", "--output-format", "streaming-json"),
-            worker_flags=("--always-approve",),
-            judge_flags=("--permission-mode", "plan"),
-            resume_flag="-r",  # -s only names a new session; -r resumes one
-            model_flag="-m",
+            build=_print_mode(
+                base=("grok", "--output-format", "streaming-json"),
+                worker=("--always-approve",),
+                judge=("--permission-mode", "plan"),
+                resume_flag="-r",  # -s only names a new session; -r resumes one
+                model_flag="-m",
+            ),
             parse_event=_grok,
         ),
+        Adapter(name="codex", build=_codex_command, parse_event=_codex),
     )
 }
