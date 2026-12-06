@@ -1,7 +1,7 @@
 [project]
 name = "judgeloop"
 version = "0.1.0"
-description = "Any coding agent works, any other coding agent judges, until the judges approve."
+description = "One agent does a task, other agents judge the work, until the judges approve."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

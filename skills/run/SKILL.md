@@ -1,6 +1,6 @@
 ---
 name: run
-description: Run a judgeloop review loop - one coding agent works on a task, other agents (claude, agy, grok, codex) judge it until they approve. Use when the user asks to run judgeloop, or to have other agents review or judge a piece of work in a loop.
+description: Run a judgeloop review loop - one agent does a task (code, writing, research, data, anything), other agents (claude, agy, grok, codex) judge the work until they approve. Use when the user asks to run judgeloop, or to have other agents verify, review or judge a piece of work in a loop.
 argument-hint: "\"<task>\" [--worker agent[:model]] [--judge agent[:model]]... [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
 ---
 

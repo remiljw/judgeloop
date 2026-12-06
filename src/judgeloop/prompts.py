@@ -18,9 +18,10 @@ def worker_first(task: str, criteria: str | None) -> str:
     return "\n\n".join(filter(None, [
         f"Task:\n{task}",
         f"Acceptance criteria:\n{criteria}" if criteria else None,
-        "Work in the current directory. Do not commit; the runner commits after your turn. "
-        "Other agents will review your work. When you finish, summarize what you changed, "
-        "why, and how you checked it.",
+        "Work in the current directory: put any files the task produces there. Do not "
+        "commit; the runner commits after your turn. Other agents will review your work. "
+        "End with your final result: the answer itself if the task asks for one, then "
+        "what you did and how you checked it.",
     ]))
 
 
@@ -35,7 +36,7 @@ def worker_fix(verdicts: Sequence[Verdict], block_on: Severity) -> str:
             lines.append(f"- {f.severity.name.lower()}, {tag}{where}: {f.issue}{fix}")
     lines.append(
         "\nFix every 'must fix' finding, or explain why it is wrong. Do not commit. "
-        "Then summarize what you changed and how you checked it."
+        "End with your updated final result, then what you changed and how you checked it."
     )
     return "\n".join(lines)
 
@@ -46,22 +47,28 @@ def judge(task: str, criteria: str | None, round_dir: Path, base: str, previous:
         f"- {round_dir / 'changes.patch'}: what changed in this round only",
         f"- {round_dir / 'worker.jsonl'}: the worker's raw session log (tool calls, outputs, "
         "and any reasoning its CLI exposes)",
-        f"- {round_dir / 'worker-summary.md'}: the worker's own summary",
+        f"- {round_dir / 'worker-summary.md'}: the worker's final message: its result "
+        "(the answer itself, for tasks that ask for one) and its own account of the work",
         f"- {round_dir / 'memory.md'}: shared memory (claude-mem): this repository's recent timeline, including this run",
     ]
     if previous:
         files.append(f"- {previous}: the verdicts from the round before")
     return "\n\n".join(filter(None, [
-        "You are a code reviewer judging another agent's work. The current directory "
-        "holds the result. Do not modify any file; edits are reverted.",
+        "You are judging another agent's work on the task below. The work can be anything: "
+        "code, writing, research, data, a plan, an answer. The current directory holds the "
+        "files it produced. Do not modify any file; edits are reverted.",
         f"Task given to the worker:\n{task}",
         f"Acceptance criteria:\n{criteria}" if criteria else None,
         "Files for this review:\n" + "\n".join(files),
-        "First review the diff and the code on your own and form your view. Only then read "
-        "the worker's log and summary, and check its claims against the code instead of "
-        "trusting them. Use the shared memory for earlier decisions and repeated mistakes. "
-        "If your tools include claude-mem search, you may query it too.",
-        "Approve only if the task is done correctly. End your reply with exactly one JSON "
+        "First review the result on your own and form your view: the changed files, and the "
+        "worker's final message when the result is an answer. Check it the way the work "
+        "calls for: run code and tests, verify facts and sources, check numbers, read "
+        "writing against the brief. Only then read the worker's log, and check its claims "
+        "against the result instead of trusting them. Use the shared memory for earlier "
+        "decisions and repeated mistakes. If your tools include claude-mem search, you may "
+        "query it too.",
+        "Approve only if the task is done correctly and completely. End your reply with "
+        "exactly one JSON "
         f"object in this shape:\n{VERDICT_SHAPE}",
     ]))
 

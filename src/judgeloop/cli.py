@@ -59,7 +59,7 @@ def _summary(report: Report) -> str:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="judgeloop", description=(
-        "One coding agent works; other agents judge the result; findings go back "
+        "One agent does a task; other agents judge the work; findings go back "
         "to the worker until the judges approve or the rounds run out."))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("agents", help="list the supported agent CLIs")

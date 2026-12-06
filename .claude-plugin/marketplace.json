@@ -8,10 +8,10 @@
   "plugins": [
     {
       "name": "judgeloop",
-      "description": "Run a worker/judge review loop across coding agent CLIs (claude, agy, grok, codex) with claude-mem as shared memory.",
+      "description": "Have other agents verify any agent's work - code, writing, research, data - in a worker/judge loop across the claude, agy, grok and codex CLIs, with claude-mem as shared memory.",
       "source": "./",
       "category": "development",
-      "keywords": ["llm-judge", "code-review", "multi-agent"]
+      "keywords": ["llm-judge", "verification", "review", "multi-agent"]
     }
   ]
 }

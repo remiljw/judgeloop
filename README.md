@@ -1,12 +1,17 @@
 # judgeloop
 
-One coding agent does the work. Other coding agents judge it. The judges' findings go
-back to the worker, the worker fixes them, and the judges look again, until they approve
-or the rounds run out.
+One agent does a task. Other agents judge the work. The judges' findings go back to the
+worker, the worker fixes them, and the judges look again, until they approve or the
+rounds run out.
 
-Any supported agent can be the worker, and any can be a judge. The judges are full agents
-too: they read the code, the diff, the worker's session log and the shared memory, then
-return a verdict.
+The task can be anything an agent can do: code, a report, research with sources, a data
+analysis, a plan, an answer to a question. Any supported agent can be the worker, and any
+can be a judge. The judges are full agents too: they read the files the worker produced,
+its final answer, its session log and the shared memory, check the work the way it calls
+for (run the tests, verify facts, recompute numbers), then return a verdict.
+
+judgeloop works in a git repository, which isolates and records the work. For a task
+that is not code, any folder will do after `git init` and one commit.
 
 ## How it works
 
@@ -73,10 +78,12 @@ flowchart LR
     agents --> claude[[claude]]
     agents --> agy[[agy]]
     agents --> grok[[grok]]
+    agents --> codex[[codex]]
     gitops --> repo[(your repo<br/>branch + worktree)]
     memory --> cm[(claude-mem worker<br/>127.0.0.1:37701)]
     claude -. own hooks .-> cm
     agy -. own hooks .-> cm
+    codex -. own hooks .-> cm
 ```
 
 | Module | Owns |
@@ -100,6 +107,7 @@ each agent uses its own sign-in, tools, settings and plugins.
 | `claude` | Claude Code (`claude`) | `--permission-mode bypassPermissions` | `--permission-mode plan` |
 | `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
 | `grok` | Grok Build (`grok`) | `--always-approve` | `--permission-mode plan` |
+| `codex` | Codex CLI (`codex exec`) | `--dangerously-bypass-approvals-and-sandbox` | read-only sandbox, approvals off: reads files and can run read-only commands, such as the tests |
 
 Workers run with permission prompts off, so judgeloop always puts the worker in its own
 git worktree, never in your checkout.
@@ -126,9 +134,11 @@ uv tool install .
 judgeloop agents
 ```
 
-**Claude Code plugin.** The plugin needs no separate install: it runs judgeloop from its
-own folder with any Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). In
-Claude Code:
+**As a plugin.** The plugin needs no separate install: it runs judgeloop from its own
+folder with any Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works
+in Claude Code, Codex, Grok and Antigravity; it ships one skill, `run`.
+
+In Claude Code:
 
 ```
 /plugin marketplace add <owner>/judgeloop
@@ -153,6 +163,34 @@ To try the plugin from a checkout without installing it:
 ```bash
 claude --plugin-dir /path/to/judgeloop
 ```
+
+In Codex:
+
+```bash
+codex plugin marketplace add <owner>/judgeloop
+```
+
+```bash
+codex plugin add judgeloop@judgeloop
+```
+
+In Grok (Grok also loads plugins you installed in Claude Code):
+
+```bash
+grok plugin install <owner>/judgeloop
+```
+
+In Antigravity, from a clone of this repository:
+
+```bash
+agy plugin install /path/to/judgeloop
+```
+
+In Grok and Claude Code, type `/judgeloop:run ...`. In Codex and Antigravity, ask for it:
+`Use the judgeloop run skill: "Add a slugify(text) function with tests" --judge grok`.
+
+When one agent hosts the run, the other agents still start as their own CLI processes,
+each with its own sign-in.
 
 ### 3. Install and sign in to the agent CLIs
 
@@ -189,6 +227,14 @@ grok login
 On a machine without a browser, use `grok login --device-code`.
 
 Check: `grok -p "say hi"` prints a reply.
+
+**Codex CLI**: install it as its documentation describes, then sign in:
+
+```bash
+codex login
+```
+
+Check: `codex exec "say hi"` prints a reply.
 
 ### 4. Shared memory (optional): claude-mem
 
@@ -228,6 +274,19 @@ Run it from inside the git repository the work belongs to:
 ```bash
 judgeloop run "Add a --dry-run flag to the sync command, with tests" --worker claude --judge agy --judge grok --rounds 3
 ```
+
+Tasks that are not code work the same way:
+
+```bash
+judgeloop run "Write brief.md: Postgres vs SQLite for a 3-person team, one page" --worker claude --judge grok --criteria "Every factual claim links a source"
+```
+
+```bash
+judgeloop run "How many people live in Lisbon's city proper? Give the figure, the year and the source." --worker codex --judge claude
+```
+
+When the result is an answer rather than files, the judges read the worker's final
+message.
 
 What happens:
 
