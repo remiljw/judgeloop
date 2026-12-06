@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from judgeloop.cli import main
+from judgeloop.cli import main, runner_for
 from judgeloop.loop import Report
 from judgeloop.verdict import Finding, Severity, Verdict
 
@@ -53,3 +53,25 @@ def test_bad_config_exits_2(tmp_path, capsys):
 def test_agents_lists_the_adapters(capsys):
     assert main(["agents"]) == 0
     assert capsys.readouterr().out.split() == ["agy", "claude", "codex", "grok"]
+
+
+def test_a_plain_folder_runs_on_a_copy_and_a_git_repo_in_place(tmp_path):
+    from judgeloop.folder import run_in_folder
+    from judgeloop.loop import run_loop
+    from test_loop import git
+
+    assert runner_for(tmp_path) is run_in_folder
+    git(tmp_path, "init", "-q")
+    assert runner_for(tmp_path) is run_loop
+
+
+def test_a_folder_run_shows_the_folder_instead_of_a_branch(tmp_path, capsys):
+    class FolderRun(FakeRun):
+        def __call__(self, *args, **kwargs):
+            report = super().__call__(*args, **kwargs)
+            return Report(report.status, 1, "", tmp_path, Path("/r"), report.verdicts)
+
+    main(["run", "t", "--repo", str(tmp_path), "--judge", "agy", "--no-memory"], run=FolderRun("approved"))
+    out = capsys.readouterr().out
+    assert "branch:" not in out and "worktree:" not in out
+    assert f"folder: {tmp_path}" in out

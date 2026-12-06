@@ -199,9 +199,10 @@ def test_memory_is_shared_with_the_judge_and_verdicts_are_saved(repo):
     memory = FakeMemory()
     report = run(repo, config("agy", rounds=1), agents, memory=memory)
 
-    memory_file = report.run_dir / "round-1" / "memory.md"
-    assert memory_file.read_text() == "past notes"
-    assert str(memory_file) in agents.prompts("agy")[0]
+    assert (report.run_dir / "round-1" / "memory.md").read_text() == "past notes"
+    shared = report.worktree / ".judgeloop" / "run" / "round-1" / "memory.md"
+    assert shared.read_text() == "past notes"
+    assert str(shared) in agents.prompts("agy")[0]
     assert memory.waited == 1
     run_id = report.run_dir.name
     assert memory.absorbed == [run_id, run_id]  # before judging, and at the end
@@ -220,10 +221,15 @@ def test_every_file_named_to_a_judge_exists(repo):
         claude=[writes("a.py", "1\n"), writes("a.py", "2\n")],
         agy=[says(agy_out(verdict(False, "bug"))), says(agy_out(verdict(True)))],
     )
-    run(repo, config("agy"), agents, memory=FakeMemory())
+    report = run(repo, config("agy"), agents, memory=FakeMemory())
 
-    for prompt in agents.prompts("agy"):
+    for argv, cwd in [(argv, cwd) for argv, cwd in agents.calls if argv[0] == "agy"]:
+        prompt = argv[argv.index("-p") + 1]
         named = [line[2:].split(": ")[0] for line in prompt.splitlines() if line.startswith("- /")]
         assert len(named) >= 5
         assert all(Path(path).exists() for path in named), named
+        # some CLIs (grok) only work in their cwd, so everything a judge reads is inside it
+        assert all(Path(path).is_relative_to(cwd) for path in named), (cwd, named)
+        assert "--add-dir" not in argv
+    assert git(report.worktree, "status", "--porcelain") == ""
     assert any("verdicts.json" in p for p in agents.prompts("agy")[1].splitlines())

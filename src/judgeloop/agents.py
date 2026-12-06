@@ -26,7 +26,7 @@ class Turn:
     ok: bool
 
 
-Build = Callable[[str, Role, "str | None", "str | None", Sequence[str], Sequence[str]], list[str]]
+Build = Callable[[str, Role, "str | None", "str | None", Sequence[str]], list[str]]
 
 
 @dataclass(frozen=True)
@@ -42,9 +42,8 @@ class Adapter:
         session: str | None,
         model: str | None,
         extra: Sequence[str],
-        add_dirs: Sequence[str],
     ) -> list[str]:
-        return self.build(prompt, role, session, model, extra, add_dirs)
+        return self.build(prompt, role, session, model, extra)
 
     def parse(self, lines: Iterable[str]) -> Turn:
         turn = Turn(session=None, text="", ok=False)
@@ -67,23 +66,20 @@ def _print_mode(base: tuple[str, ...], worker: tuple[str, ...], judge: tuple[str
                 resume_flag: str, model_flag: str) -> Build:
     """CLIs run as `<cli> -p <prompt> [flags]`, resuming with a flag."""
 
-    def build(prompt, role, session, model, extra, add_dirs):
+    def build(prompt, role, session, model, extra):
         argv = [base[0], "-p", prompt, *base[1:]]
         argv += worker if role is Role.WORKER else judge
         if session:
             argv += [resume_flag, session]
         if model:
             argv += [model_flag, model]
-        argv += extra
-        for directory in add_dirs:
-            argv += ["--add-dir", directory]
-        return argv
+        return argv + list(extra)
 
     return build
 
 
-def _codex_command(prompt, role, session, model, extra, add_dirs):
-    """`codex exec [resume <id>] <prompt>`. A read-only judge can read any path, so no add-dirs."""
+def _codex_command(prompt, role, session, model, extra):
+    """`codex exec [resume <id>] <prompt>`."""
     argv = ["codex", "exec", *(["resume"] if session else []), "--json"]
     if role is Role.WORKER:
         argv.append("--dangerously-bypass-approvals-and-sandbox")

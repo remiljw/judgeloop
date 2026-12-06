@@ -23,7 +23,9 @@ when that variable is filled in above, otherwise two folders up from this file
    - the status (approved, rejected or worker_failed) and the number of rounds
    - each judge's verdict and any open findings
    - the branch and worktree it printed, and the commands to merge and clean up:
-     `git merge <branch>`, then `git worktree remove <worktree>`
+     `git merge <branch>`, then `git worktree remove <worktree>`; or, when it printed
+     `folder:` instead (a folder that is not a git repository), say whether the work was
+     copied into the folder (approved) or left in the run's `result/` folder (not approved)
    - any `note:` or `warning:` lines
 
 Do not merge the branch yourself. If judgeloop exits with code 2, show its error message.

@@ -10,8 +10,9 @@ can be a judge. The judges are full agents too: they read the files the worker p
 its final answer, its session log and the shared memory, check the work the way it calls
 for (run the tests, verify facts, recompute numbers), then return a verdict.
 
-judgeloop works in a git repository, which isolates and records the work. For a task
-that is not code, any folder will do after `git init` and one commit.
+judgeloop uses git to isolate and record the work. Your folder does not need to be a
+git repository: for a plain folder, judgeloop works on a temporary git copy and copies
+the result back only when the judges approve (see [Folders without git](#folders-without-git)).
 
 ## How it works
 
@@ -117,8 +118,12 @@ git worktree, never in your checkout.
 ### 1. Requirements
 
 - Python 3.11 or later
-- git
-- [uv](https://docs.astral.sh/uv/)
+- git 2.5 or later, installed and on your `PATH`. judgeloop uses it to isolate the work
+  and track every change: a branch and worktree per run, one commit per round, the diffs
+  the judges review, and reverting anything a judge changes. Your folder does not need to
+  be a git repository (see [Folders without git](#folders-without-git)).
+- [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
+  does not need it
 
 ### 2. Install judgeloop
 
@@ -312,6 +317,23 @@ git worktree remove .judgeloop/worktrees/<run-id>
 
 `judgeloop agents` lists the supported agents.
 
+### Folders without git
+
+`--repo` can point at any folder. When it is not a git repository, judgeloop:
+
+1. Copies the folder to a temporary directory (leaving out `.judgeloop/`), runs `git init`
+   there and commits the copy as the base.
+2. Runs the loop on that copy, exactly as above. The agents never work in your folder.
+3. If the judges approve, copies the new and changed files back into your folder and
+   deletes the files the worker deleted. A file you changed yourself during the run is
+   not overwritten: it stays as you left it, and the run's notes say so.
+4. If the judges do not approve, leaves your folder unchanged.
+5. Deletes the temporary copy, with its `.git`, whether the run succeeded, failed or
+   crashed. No `.git` is ever created in your folder.
+
+Either way, the files the worker added or changed are kept in
+`.judgeloop/runs/<run-id>/result/`, and the summary shows `folder:` instead of a branch.
+
 ## Settings
 
 Put a `judgeloop.toml` in the repository root. Command-line flags override it.
@@ -388,7 +410,12 @@ round-1/
   memory.md                 claude-mem results given to the judges
   judge-<agent>.jsonl       each judge's raw session output
   verdicts.json             the parsed verdicts
+result/                     folders without git only: the files the worker added or changed
 ```
+
+The judges read these files from a copy inside the run's worktree,
+`.judgeloop/run/`, because some agent CLIs (Grok) only read inside their working
+directory. git ignores that copy, so it never ends up in a commit.
 
 ## Safety
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -73,26 +74,28 @@ class _Run:
     sessions: dict[tuple[Role, str], str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
-    def turn(self, spec: AgentSpec, role: Role, prompt: str, trace: Path,
-             session: str | None, add_dirs: Sequence[str] = ()) -> Turn:
+    def turn(self, spec: AgentSpec, role: Role, prompt: str, trace: Path, session: str | None) -> Turn:
         adapter = ADAPTERS[spec.name]
-        argv = adapter.command(prompt, role, session, spec.model, spec.args, add_dirs)
+        argv = adapter.command(prompt, role, session, spec.model, spec.args)
         lines = self.call(argv, self.worktree, self.config.timeout)
         trace.write_text("\n".join(lines) + "\n")
         return adapter.parse(lines)
 
-    def judge(self, spec: AgentSpec, round_dir: Path, previous: Path | None) -> tuple[Verdict, str | None]:
-        """One judge's verdict for this round, asking once more if none came back."""
+    def judge(self, spec: AgentSpec, round_dir: Path, shared: Path,
+              previous: Path | None) -> tuple[Verdict, str | None]:
+        """One judge's verdict for this round, asking once more if none came back.
+
+        The judge reads the round's files from `shared`, a copy inside its working directory.
+        """
         slug = spec.label.replace("/", "-")
-        prompt = prompts.judge(self.task, self.config.criteria, round_dir, self.base, previous)
-        add_dirs = (str(self.run_dir),)
+        prompt = prompts.judge(self.task, self.config.criteria, shared, self.base, previous)
         session = self.sessions.get((Role.JUDGE, spec.label))
-        turn = self.turn(spec, Role.JUDGE, prompt, round_dir / f"judge-{slug}.jsonl", session, add_dirs)
+        turn = self.turn(spec, Role.JUDGE, prompt, round_dir / f"judge-{slug}.jsonl", session)
         verdict = parse_verdict(spec.label, turn.text)
         session = turn.session or session
         if verdict is None:
             retry = self.turn(spec, Role.JUDGE, prompts.verdict_retry(),
-                              round_dir / f"judge-{slug}-retry.jsonl", session, add_dirs)
+                              round_dir / f"judge-{slug}-retry.jsonl", session)
             verdict = parse_verdict(spec.label, retry.text)
             session = retry.session or session
         if verdict is None:
@@ -122,11 +125,13 @@ class _Run:
 
 
 def run_loop(config: Config, task: str, repo: Path, call: Call = run_cli,
-             memory: Memory | None = None, log: Callable[[str], None] = _stderr) -> Report:
+             memory: Memory | None = None, log: Callable[[str], None] = _stderr,
+             runs: Path | None = None) -> Report:
+    """Run the loop in `repo`; run files go under `runs` (default: <repo>/.judgeloop/runs)."""
     repo = repo.resolve()
     run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
     exclude(repo, "/.judgeloop/")
-    run_dir = repo / ".judgeloop" / "runs" / run_id
+    run_dir = (runs or repo / ".judgeloop" / "runs") / run_id
     run_dir.mkdir(parents=True)
     worktree = repo / ".judgeloop" / "worktrees" / run_id
     branch = f"judgeloop/{run_id}"
@@ -168,10 +173,15 @@ def _rounds(run: _Run) -> tuple[str, int, tuple[Verdict, ...]]:
 
 
 def _judge_all(run: _Run, round_dir: Path, n: int) -> tuple[Verdict, ...]:
-    previous = run.run_dir / f"round-{n - 1}" / "verdicts.json" if n > 1 else None
+    # Some CLIs (grok) only read inside their working directory, so the judges get the run
+    # files copied into the worktree's .judgeloop/, which git ignores.
+    shared = run.worktree / ".judgeloop" / "run"
+    shutil.copytree(run.run_dir, shared, dirs_exist_ok=True)
+    previous = shared / f"round-{n - 1}" / "verdicts.json" if n > 1 else None
     run.log(f"round {n}: judged by {', '.join(j.label for j in run.config.judges)}")
     with ThreadPoolExecutor(max_workers=len(run.config.judges)) as pool:
-        results = list(pool.map(lambda j: run.judge(j, round_dir, previous), run.config.judges))
+        results = list(pool.map(lambda j: run.judge(j, round_dir, shared / round_dir.name, previous),
+                                run.config.judges))
     for spec, (verdict, session) in zip(run.config.judges, results):
         run.sessions[(Role.JUDGE, spec.label)] = session
         run.remember(verdict, n)

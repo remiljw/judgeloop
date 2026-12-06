@@ -39,37 +39,37 @@ def test_output_without_a_result_is_a_failed_turn(name):
 
 def test_claude_worker_then_judge_commands():
     claude = ADAPTERS["claude"]
-    worker = claude.command("do it", Role.WORKER, session=None, model="opus", extra=("--effort", "high"), add_dirs=())
+    worker = claude.command("do it", Role.WORKER, session=None, model="opus", extra=("--effort", "high"))
     assert worker == [
         "claude", "-p", "do it", "--output-format", "stream-json", "--verbose",
         "--permission-mode", "bypassPermissions", "--model", "opus", "--effort", "high",
     ]
-    judge = claude.command("review", Role.JUDGE, session="s1", model=None, extra=(), add_dirs=("/run",))
+    judge = claude.command("review", Role.JUDGE, session="s1", model=None, extra=())
     assert judge == [
         "claude", "-p", "review", "--output-format", "stream-json", "--verbose",
-        "--permission-mode", "plan", "--resume", "s1", "--add-dir", "/run",
+        "--permission-mode", "plan", "--resume", "s1",
     ]
 
 
 def test_antigravity_commands():
     agy = ADAPTERS["agy"]
-    assert agy.command("x", Role.WORKER, None, None, (), ()) == [
+    assert agy.command("x", Role.WORKER, None, None, ()) == [
         "agy", "-p", "x", "--output-format", "stream-json", "--dangerously-skip-permissions",
     ]
-    assert agy.command("x", Role.JUDGE, "c1", "flash", (), ("/run",)) == [
+    assert agy.command("x", Role.JUDGE, "c1", "flash", ()) == [
         "agy", "-p", "x", "--output-format", "stream-json",
-        "--conversation", "c1", "--model", "flash", "--add-dir", "/run",
+        "--conversation", "c1", "--model", "flash",
     ]
 
 
 def test_grok_commands():
     grok = ADAPTERS["grok"]
-    assert grok.command("x", Role.WORKER, None, None, (), ()) == [
+    assert grok.command("x", Role.WORKER, None, None, ()) == [
         "grok", "-p", "x", "--output-format", "streaming-json", "--always-approve",
     ]
-    assert grok.command("x", Role.JUDGE, "g1", "grok-build", (), ("/run",)) == [
+    assert grok.command("x", Role.JUDGE, "g1", "grok-build", ()) == [
         "grok", "-p", "x", "--output-format", "streaming-json", "--permission-mode", "plan",
-        "-r", "g1", "-m", "grok-build", "--add-dir", "/run",
+        "-r", "g1", "-m", "grok-build",
     ]
 
 
@@ -86,11 +86,11 @@ def test_codex_failed_turn():
 
 def test_codex_commands():
     codex = ADAPTERS["codex"]
-    assert codex.command("x", Role.WORKER, None, "gpt-6", ("-c", "a=b"), ()) == [
+    assert codex.command("x", Role.WORKER, None, "gpt-6", ("-c", "a=b")) == [
         "codex", "exec", "--json", "--dangerously-bypass-approvals-and-sandbox",
         "-m", "gpt-6", "-c", "a=b", "x",
     ]
-    assert codex.command("x", Role.JUDGE, "t1", None, (), ("/run",)) == [
+    assert codex.command("x", Role.JUDGE, "t1", None, ()) == [
         "codex", "exec", "resume", "--json",
         "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"', "t1", "x",
     ]

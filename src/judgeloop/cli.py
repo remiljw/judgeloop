@@ -8,11 +8,17 @@ from pathlib import Path
 
 from .agents import ADAPTERS
 from .config import ConfigError, load, warnings
+from .folder import is_git_repo, run_in_folder
 from .loop import Report, run_loop
 from .memory import ClaudeMem
 
 
-def main(argv: list[str] | None = None, run=run_loop) -> int:
+def runner_for(path: Path):
+    """A git repository is worked on in place (branch + worktree); any other folder on a copy."""
+    return run_loop if is_git_repo(path) else run_in_folder
+
+
+def main(argv: list[str] | None = None, run=None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "agents":
         print("\n".join(sorted(ADAPTERS)))
@@ -31,11 +37,15 @@ def main(argv: list[str] | None = None, run=run_loop) -> int:
     for warning in warnings(config):
         print(f"judgeloop: warning: {warning}", file=sys.stderr)
     log = lambda message: print(f"judgeloop: {message}", file=sys.stderr, flush=True)
-    memory = (ClaudeMem(config.memory_url, config.project or repo.name, config.memory_wait, log)
-              if config.memory else None)
-    report = run(config, args.task, repo, memory=memory, log=log)
+    report = (run or runner_for(repo))(config, args.task, repo, memory=_memory(config, repo, log), log=log)
     print(_summary(report))
     return 0 if report.status == "approved" else 1
+
+
+def _memory(config, repo: Path, log) -> ClaudeMem | None:
+    if not config.memory:
+        return None
+    return ClaudeMem(config.memory_url, config.project or repo.name, config.memory_wait, log)
 
 
 def _default_config(repo: Path) -> Path | None:
@@ -44,12 +54,10 @@ def _default_config(repo: Path) -> Path | None:
 
 
 def _summary(report: Report) -> str:
-    lines = [
-        f"status: {report.status} after {report.rounds} round(s)",
-        f"branch: {report.branch}",
-        f"worktree: {report.worktree}",
-        f"report: {report.run_dir / 'report.json'}",
-    ]
+    where = ([f"branch: {report.branch}", f"worktree: {report.worktree}"] if report.branch
+             else [f"folder: {report.worktree}"])
+    lines = [f"status: {report.status} after {report.rounds} round(s)", *where,
+             f"report: {report.run_dir / 'report.json'}"]
     for verdict in report.verdicts:
         lines.append(f"[{verdict.judge}] {'approved' if verdict.approved else 'not approved'}: {verdict.summary}")
         lines += [f"  - {f.severity.name.lower()}: {f.issue}" for f in verdict.findings]
@@ -65,7 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("agents", help="list the supported agent CLIs")
     run = commands.add_parser("run", help="run the loop on a task")
     run.add_argument("task", help="what the worker should do")
-    run.add_argument("--repo", default=".", help="git repository to work in (default: .)")
+    run.add_argument("--repo", default=".", help="folder or git repository to work in (default: .)")
     run.add_argument("--config", help="TOML settings (default: <repo>/judgeloop.toml if present)")
     run.add_argument("--worker", help="worker agent, as agent or agent:model")
     run.add_argument("--judge", action="append", help="judge agent (repeat for more), agent or agent:model")
