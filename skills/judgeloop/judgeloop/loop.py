@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import queue
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -20,7 +22,8 @@ from .config import AgentSpec, Config
 from .gitops import add_worktree, commit_all, diff, exclude, revert_if_dirty
 from .verdict import Finding, Severity, Verdict, approved_by, parse_verdict
 
-Call = Callable[[list[str], Path, int], list[str]]
+# (argv, cwd, timeout, on_line, on_idle) -> output lines; see run_cli
+Call = Callable[[list[str], Path, int, Callable[[str], None], Callable[[float], None]], list[str]]
 
 
 class Memory(Protocol):
@@ -41,18 +44,60 @@ class Report:
     notes: tuple[str, ...] = field(default=())
 
 
-def run_cli(argv: list[str], cwd: Path, timeout: int) -> list[str]:
-    """Run an agent CLI; its stdout (then stderr) lines. A timeout yields no result."""
+def _ignore(_: object) -> None:
+    pass
+
+
+def _pump(stream, lines: queue.Queue) -> None:
+    for line in stream:
+        lines.put(line.rstrip("\n"))
+    lines.put(None)
+
+
+def run_cli(argv: list[str], cwd: Path, timeout: int,
+            on_line: Callable[[str], None] = _ignore,
+            on_idle: Callable[[float], None] = _ignore,
+            idle_every: float = 60.0) -> list[str]:
+    """Run an agent CLI; its output lines, handed to on_line as they arrive.
+
+    on_idle gets the seconds elapsed each time the CLI has been quiet for idle_every
+    seconds. A timeout keeps the lines printed so far and adds a line saying so, which
+    on_line gets too, as it does the line saying the CLI is not installed.
+    """
     try:
-        done = subprocess.run(
-            argv, cwd=cwd, capture_output=True, text=True, timeout=timeout,
-            stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(
+            argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, text=True, errors="replace",
         )
-    except subprocess.TimeoutExpired:
-        return [f"judgeloop: {argv[0]} timed out after {timeout}s"]
     except FileNotFoundError:
-        return [f"judgeloop: {argv[0]} is not installed"]
-    return done.stdout.splitlines() + done.stderr.splitlines()
+        return _said(f"judgeloop: {argv[0]} is not installed", [], on_line)
+    pending: queue.Queue = queue.Queue()
+    threading.Thread(target=_pump, args=(proc.stdout, pending), daemon=True).start()
+    lines: list[str] = []
+    start = last = time.monotonic()
+    while (left := start + timeout - time.monotonic()) > 0:
+        try:
+            line = pending.get(timeout=min(idle_every, left))
+        except queue.Empty:
+            now = time.monotonic()
+            if now - last >= idle_every:
+                on_idle(now - start)
+                last = now
+            continue
+        if line is None:
+            proc.wait()
+            return lines
+        lines.append(line)
+        on_line(line)
+        last = time.monotonic()
+    proc.kill()
+    proc.wait()
+    return _said(f"judgeloop: {argv[0]} timed out after {timeout}s", lines, on_line)
+
+
+def _said(message: str, lines: list[str], on_line: Callable[[str], None]) -> list[str]:
+    on_line(message)
+    return lines + [message]
 
 
 def _stderr(message: str) -> None:
@@ -77,8 +122,21 @@ class _Run:
     def turn(self, spec: AgentSpec, role: Role, prompt: str, trace: Path, session: str | None) -> Turn:
         adapter = ADAPTERS[spec.name]
         argv = adapter.command(prompt, role, session, spec.model, spec.args)
-        lines = self.call(argv, self.worktree, self.config.timeout)
-        trace.write_text("\n".join(lines) + "\n")
+        last: list[str | None] = [None]
+
+        with trace.open("w") as out:
+            def on_line(line: str) -> None:
+                out.write(line + "\n")
+                out.flush()
+                activity = adapter.activity(line)
+                if activity and activity != last[0]:
+                    self.log(f"{spec.label}: {activity}")
+                last[0] = activity or last[0]
+
+            def on_idle(seconds: float) -> None:
+                self.log(f"{spec.label}: still working ({int(seconds) // 60}m {int(seconds) % 60}s)")
+
+            lines = self.call(argv, self.worktree, self.config.timeout, on_line, on_idle)
         return adapter.parse(lines)
 
     def judge(self, spec: AgentSpec, round_dir: Path, prompt: str) -> tuple[Verdict, str | None]:

@@ -53,10 +53,18 @@ class FakeAgents:
         self.scripts = {name: list(steps) for name, steps in scripts.items()}
         self.calls = []
 
-    def __call__(self, argv, cwd, timeout):
+    def __call__(self, argv, cwd, timeout, on_line=lambda line: None, on_idle=lambda s: None):
+        """A number in a step's output stands for that many quiet seconds."""
         self.calls.append((argv, Path(cwd)))
         step = self.scripts[argv[0]].pop(0)
-        return step(Path(cwd), argv[argv.index("-p") + 1])
+        lines = []
+        for item in step(Path(cwd), argv[argv.index("-p") + 1]):
+            if isinstance(item, (int, float)):
+                on_idle(item)
+            else:
+                lines.append(item)
+                on_line(item)
+        return lines
 
     def prompts(self, binary):
         return [argv[argv.index("-p") + 1] for argv, _ in self.calls if argv[0] == binary]
@@ -233,3 +241,18 @@ def test_every_file_named_to_a_judge_exists(repo):
         assert "--add-dir" not in argv
     assert git(report.worktree, "status", "--porcelain") == ""
     assert any("verdicts.json" in p for p in agents.prompts("agy")[1].splitlines())
+
+
+def test_what_each_agent_does_is_logged_as_it_happens(repo):
+    tool = json.dumps({"event": "step_update", "step_update": {
+        "state": "ACTIVE", "step_type": "tool", "tool_name": "run_command",
+        "tool_info": {"parameters": {"CommandLine": "pytest -q"}}}})
+    judge = [tool, tool, 65.4, *agy_out(verdict(True))]
+    agents = FakeAgents(claude=[writes("hello.py", "x\n")], agy=[says(judge)])
+    log = []
+    report = run_loop(config("agy"), "add hello.py", repo, call=agents, log=log.append)
+
+    assert log.count("agy: running pytest -q") == 1
+    assert "agy: still working (1m 5s)" in log
+    trace = (report.run_dir / "round-1" / "judge-agy.jsonl").read_text().splitlines()
+    assert trace == [tool, tool, *agy_out(verdict(True))]

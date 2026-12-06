@@ -502,6 +502,13 @@ The judges read these files from a copy inside the run's worktree,
 `.judgeloop/run/`, because some agent CLIs (Grok) only read inside their working
 directory. git ignores that copy, so it never ends up in a commit.
 
+### Progress while it runs
+
+While an agent works, judgeloop prints a line for each thing it starts, such as
+`agy: running pytest -q` or `claude: reading src/app.py`. If an agent prints nothing
+for a minute, judgeloop prints `agy: still working (4m 10s)`. The `.jsonl` files are
+written as the output arrives, so you can follow one with `tail -f`.
+
 ## Safety
 
 - The worker runs without permission prompts. It works in a separate worktree, but it

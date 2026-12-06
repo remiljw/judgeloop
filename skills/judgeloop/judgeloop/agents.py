@@ -7,6 +7,7 @@ Each adapter knows its CLI's flags for a worker (may edit and run commands) and 
 from __future__ import annotations
 
 import json
+import shlex
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -34,6 +35,7 @@ class Adapter:
     name: str
     build: Build
     parse_event: Callable[[dict, Turn], Turn]
+    tool_call: Callable[[dict], "tuple[str, dict] | None"]
 
     def command(
         self,
@@ -52,6 +54,12 @@ class Adapter:
         return turn
 
 
+    def activity(self, line: str) -> str | None:
+        """What the agent is doing, if this output line starts a tool call."""
+        call = next((self.tool_call(event) for event in _events([line])), None)
+        return _describe(*call) if call else None
+
+
 def _events(lines: Iterable[str]):
     for line in lines:
         try:
@@ -60,6 +68,30 @@ def _events(lines: Iterable[str]):
             continue
         if isinstance(event, dict):
             yield event
+
+
+_COMMAND = ("command", "CommandLine")
+_PATH = ("file_path", "target_file", "Path", "AbsolutePath", "path")
+_SEARCH = ("pattern", "query", "Query")
+_DIRECTORY = ("target_directory", "DirectoryPath")
+_EDITS = ("edit", "write", "replace", "create")
+
+
+def _describe(tool: str, args: dict) -> str:
+    """One short line for a tool call: running <command>, reading <file> and so on."""
+    found = lambda keys: next((str(args[k]) for k in keys if args.get(k)), None)  # noqa: E731
+    if command := found(_COMMAND):
+        line = f"running {command}"
+    elif path := found(_PATH):
+        edits = any(word in tool.lower() for word in _EDITS)
+        line = f"{'editing' if edits else 'reading'} {path}"
+    elif pattern := found(_SEARCH):
+        line = f"searching {pattern}"
+    elif directory := found(_DIRECTORY):
+        line = f"listing {directory}"
+    else:
+        line = tool
+    return " ".join(line.split())[:100]
 
 
 def _print_mode(base: tuple[str, ...], worker: tuple[str, ...], judge: tuple[str, ...],
@@ -141,6 +173,51 @@ def _codex_error(event: dict) -> str:
     return str((event.get("error") or {}).get("message") or event.get("message") or "")
 
 
+def _claude_tool(event: dict) -> tuple[str, dict] | None:
+    if event.get("type") != "assistant":
+        return None
+    content = (event.get("message") or {}).get("content") or []
+    use = next((c for c in content if isinstance(c, dict) and c.get("type") == "tool_use"), None)
+    return (use.get("name", "tool"), use.get("input") or {}) if use else None
+
+
+def _antigravity_tool(event: dict) -> tuple[str, dict] | None:
+    step = event.get("step_update") or {}
+    if step.get("state") != "ACTIVE" or step.get("step_type") != "tool":
+        return None
+    return step.get("tool_name", "tool"), (step.get("tool_info") or {}).get("parameters") or {}
+
+
+def _grok_tool(event: dict) -> tuple[str, dict] | None:
+    if event.get("type") != "tool_call" or event.get("status") != "pending":
+        return None
+    return event.get("toolName", "tool"), event.get("rawInput") or {}
+
+
+def _codex_tool(event: dict) -> tuple[str, dict] | None:
+    item = event.get("item") or {}
+    kind = item.get("type")
+    if event.get("type") != "item.started":
+        return None
+    if kind == "command_execution":
+        return "shell", {"command": _unwrap_shell(item.get("command", ""))}
+    if kind == "mcp_tool_call":
+        return f"{item.get('server')}.{item.get('tool')}", {}
+    if kind == "file_change":
+        paths = ", ".join(c.get("path", "") for c in item.get("changes") or [])
+        return "edit", {"path": paths}
+    return None
+
+
+def _unwrap_shell(command: str) -> str:
+    """codex runs `/bin/zsh -lc '<command>'`: keep only <command>."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return command
+    return words[2] if len(words) == 3 and words[1] == "-lc" else command
+
+
 ADAPTERS: dict[str, Adapter] = {
     adapter.name: adapter
     for adapter in (
@@ -154,6 +231,7 @@ ADAPTERS: dict[str, Adapter] = {
                 model_flag="--model",
             ),
             parse_event=_claude,
+            tool_call=_claude_tool,
         ),
         Adapter(
             name="agy",
@@ -168,6 +246,7 @@ ADAPTERS: dict[str, Adapter] = {
                 model_flag="--model",
             ),
             parse_event=_antigravity,
+            tool_call=_antigravity_tool,
         ),
         Adapter(
             name="grok",
@@ -181,7 +260,8 @@ ADAPTERS: dict[str, Adapter] = {
                 model_flag="-m",
             ),
             parse_event=_grok,
+            tool_call=_grok_tool,
         ),
-        Adapter(name="codex", build=_codex_command, parse_event=_codex),
+        Adapter(name="codex", build=_codex_command, parse_event=_codex, tool_call=_codex_tool),
     )
 }
