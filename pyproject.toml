@@ -1,0 +1,20 @@
+[project]
+name = "judgeloop"
+version = "0.1.0"
+description = "Any coding agent works, any other coding agent judges, until the judges approve."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+judgeloop = "judgeloop.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "coverage>=7"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

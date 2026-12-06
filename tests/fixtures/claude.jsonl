@@ -1,0 +1,4 @@
+{"type": "system", "subtype": "init", "session_id": "fde2d32d-927b-4ff9-8061-2b155439665a"}
+{"type": "assistant", "session_id": "fde2d32d-927b-4ff9-8061-2b155439665a", "message": {"role": "assistant", "content": [{"type": "text", "text": "hi"}]}}
+{"type": "system", "subtype": "post_turn_summary", "session_id": "fde2d32d-927b-4ff9-8061-2b155439665a"}
+{"type": "result", "subtype": "success", "is_error": false, "result": "hi", "session_id": "fde2d32d-927b-4ff9-8061-2b155439665a", "stop_reason": "end_turn"}
