@@ -114,7 +114,9 @@ git worktree, never in your checkout.
 
 ### 2. Install judgeloop
 
-From a checkout:
+Either as a command-line tool or as a Claude Code plugin. Both run the same code.
+
+**Command line**, from a checkout:
 
 ```bash
 uv tool install .
@@ -122,6 +124,34 @@ uv tool install .
 
 ```bash
 judgeloop agents
+```
+
+**Claude Code plugin.** The plugin needs no separate install: it runs judgeloop from its
+own folder with any Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). In
+Claude Code:
+
+```
+/plugin marketplace add <owner>/judgeloop
+```
+
+```
+/plugin install judgeloop@judgeloop
+```
+
+Then, inside any git repository:
+
+```
+/judgeloop:run "Add a slugify(text) function with tests" --judge agy --judge grok --rounds 2
+```
+
+Claude starts the run in the background and reports the verdicts, the branch and the
+commands to merge it when the run ends. The Claude Code session you type in is not the
+worker: judgeloop starts its own worker and judge sessions.
+
+To try the plugin from a checkout without installing it:
+
+```bash
+claude --plugin-dir /path/to/judgeloop
 ```
 
 ### 3. Install and sign in to the agent CLIs

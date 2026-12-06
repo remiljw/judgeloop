@@ -1,0 +1,22 @@
+---
+description: Run a judgeloop review loop - one agent works on a task, other agents judge it until they approve.
+argument-hint: "\"<task>\" [--worker agent[:model]] [--judge agent[:model]]... [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
+---
+
+Run judgeloop on this request: $ARGUMENTS
+
+1. Build the command `"${CLAUDE_PLUGIN_ROOT}/scripts/judgeloop" run <task> <flags>` from the request. If the request has no
+   flags, the whole request is the task. Quote the task as one shell argument. Use only the
+   flags in the argument hint; if the request names no judge, use `--judge agy`, and if it
+   names no worker, judgeloop's default (`claude`) applies.
+2. Run it from the current git repository with the Bash tool, in the background
+   (`run_in_background`): a run takes minutes. Tell the user it started, with the worker and
+   judges.
+3. When it finishes, read its output and report:
+   - the status (approved, rejected or worker_failed) and the number of rounds
+   - each judge's verdict and any open findings
+   - the branch and worktree it printed, and the commands to merge and clean up:
+     `git merge <branch>`, then `git worktree remove <worktree>`
+   - any `note:` or `warning:` lines
+
+Do not merge the branch yourself. If judgeloop exits with code 2, show its error message.

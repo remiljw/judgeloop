@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "judgeloop",
+  "description": "judgeloop: one agent works, other agents judge, until they approve.",
+  "owner": {
+    "name": "judgeloop"
+  },
+  "plugins": [
+    {
+      "name": "judgeloop",
+      "description": "Run a worker/judge review loop across coding agent CLIs (claude, agy, grok) with claude-mem as shared memory.",
+      "source": "./",
+      "category": "development",
+      "keywords": ["llm-judge", "code-review", "multi-agent"]
+    }
+  ]
+}
