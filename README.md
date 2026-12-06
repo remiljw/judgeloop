@@ -164,3 +164,7 @@ uv sync
 ```bash
 uv run pytest
 ```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
