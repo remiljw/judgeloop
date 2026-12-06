@@ -1,6 +1,6 @@
 ---
-name: run
-description: Have other agents (claude, agy, grok, codex) judge work until they approve - code, writing, research, data, anything. Use when the user asks to run judgeloop, or to have other agents check, verify, review or judge work: the work you just did in this session (you fix their findings), or a new task another agent should do.
+name: judgeloop
+description: "Have other agents (claude, agy, grok, codex) judge work until they approve - code, writing, research, data, anything. Use when the user asks to run judgeloop, or to have other agents check, verify, review or judge work: the work you just did in this session (you fix their findings), or a new task another agent should do."
 argument-hint: "[\"<task>\"] [--judge agent[:model]]... [--worker agent[:model]] [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
 ---
 
@@ -8,9 +8,8 @@ Use judgeloop for this request: $ARGUMENTS
 
 (If `$ARGUMENTS` above was not filled in, the request is the user's message.)
 
-The launcher is `scripts/judgeloop` at this plugin's root: `${CLAUDE_PLUGIN_ROOT}/scripts/judgeloop`
-when that variable is filled in above, otherwise two folders up from this file
-(`<folder of this SKILL.md>/../../scripts/judgeloop`). Below, `JUDGELOOP` means that path.
+The launcher is `scripts/judgeloop` in the folder of this SKILL.md
+(`<folder of this SKILL.md>/scripts/judgeloop`). Below, `JUDGELOOP` means that path.
 
 Use only the flags listed in `argument-hint` above. If the request names no judge, use
 `--judge agy`. Run judgeloop from the folder the work is in. Exit code 2 means an error:

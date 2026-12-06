@@ -9,7 +9,7 @@ There are two ways to use it:
 - **Review your own work** (`judgeloop review`): the agent you are already working with
   is the worker. Ask it, at any point, to have other agents check what it did: "have grok
   and codex check this". It sends its work to the judges, fixes what they find, and sends
-  it again, until they approve. This is what the plugin does by default.
+  it again, until they approve. This is what the skill does by default.
 - **Hand over a task** (`judgeloop run`): judgeloop starts a worker agent of your choice
   on a new task, in its own git branch, and loops it with the judges.
 
@@ -33,14 +33,26 @@ the result back only when the judges approve (see [Folders without git](#folders
   the judges review, and reverting anything a judge changes. Your folder does not need to
   be a git repository (see [Folders without git](#folders-without-git-judgeloop-run)).
   Without git, judgeloop stops with exit code 2 and tells you to install it.
-- [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
-  does not need it
+- [Node.js](https://nodejs.org/) 22.20 or later, only to install with `npx skills`
+- [uv](https://docs.astral.sh/uv/), only to install the command-line tool
 
-### The plugin
+### judgeloop
 
-The plugin needs no separate install: it runs judgeloop from its own folder with any
-Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works in Claude Code,
-Codex, Grok and Antigravity, and ships one skill, `run`.
+judgeloop installs as a skill, `judgeloop`, for Claude Code, Codex, Grok and Antigravity.
+The skill folder carries judgeloop itself and runs it with any Python 3.11+ on your
+`PATH` (or the one in `JUDGELOOP_PYTHON`), so there is nothing else to install.
+
+**For all your agents at once**, with [skills](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add <owner>/judgeloop -g
+```
+
+It finds the agents installed on your machine and installs the skill for each. To pick
+them yourself, add `-a claude-code -a codex -a grok -a antigravity` (any of them). Without
+`-g`, the skill is installed for the current project only.
+
+**Or as a plugin, one agent at a time.**
 
 Claude Code:
 
@@ -151,11 +163,12 @@ An agent that claude-mem does not capture still gets the shared memory: judgeloo
 it to `memory.md` for every judge. Without claude-mem, judgeloop warns
 and runs without memory; `--no-memory` turns it off.
 
-## Use with the plugin
+## Use with your agent
 
-Once the plugin is installed and the agents you want are signed in, talk to your agent
-(Claude Code, Codex, Grok or Antigravity) in your own words, at any point in a session. No command is needed; in Claude Code and Grok you can also type
-`/judgeloop:run ...`.
+Once judgeloop is installed and the agents you want are signed in, talk to your agent
+(Claude Code, Codex, Grok or Antigravity) in your own words, at any point in a session.
+No command is needed. In Claude Code you can also type `/judgeloop ...` (or
+`/judgeloop:judgeloop ...` when installed as a plugin).
 
 **Review your agent's work.** Ask it to have its work checked:
 
@@ -181,7 +194,7 @@ command line, such as "judge with `grok` and `claude:opus`". For settings you us
 time, put a `judgeloop.toml` in the folder (see [Settings](#settings)).
 
 The judges, and the worker in `run`, start as their own CLI processes, each with its own
-sign-in, whichever agent hosts the plugin.
+sign-in, whichever agent runs the skill.
 
 ## How it works
 
@@ -268,7 +281,7 @@ sequenceDiagram
 
 ## Use from the command line
 
-The command line is what the plugin runs underneath. Use it directly in scripts, CI, or
+The command line is what the skill runs underneath. Use it directly in scripts, CI, or
 when you want full control over the flags.
 
 ### Install the command-line tool
@@ -287,7 +300,7 @@ judgeloop agents
 
 ### `judgeloop review`: judge work that is already done
 
-Use it to have work you (or an agent) did checked. It is what the plugin runs. The first
+Use it to have work you (or an agent) did checked. It is what the skill runs. The first
 call names the task and summarizes the work:
 
 ```bash
@@ -536,6 +549,9 @@ judgeloop never calls a model API itself. Every model call goes through an agent
 each agent uses its own sign-in, tools, settings and plugins.
 
 ## Develop
+
+The code lives in `skills/judgeloop/`: the skill folder holds the `judgeloop` package and
+its launcher, `scripts/judgeloop`, so the skill works wherever it is installed.
 
 ```bash
 uv sync
