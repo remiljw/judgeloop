@@ -23,6 +23,162 @@ judgeloop uses git to isolate and record the work. Your folder does not need to 
 git repository: for a plain folder, judgeloop works on a temporary git copy and copies
 the result back only when the judges approve (see [Folders without git](#folders-without-git-judgeloop-run)).
 
+## Install
+
+### Requirements
+
+- Python 3.11 or later
+- git 2.5 or later, installed and on your `PATH`. judgeloop uses it to isolate the work
+  and track every change: a branch and worktree per run, one commit per round, the diffs
+  the judges review, and reverting anything a judge changes. Your folder does not need to
+  be a git repository (see [Folders without git](#folders-without-git-judgeloop-run)).
+  Without git, judgeloop stops with exit code 2 and tells you to install it.
+- [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
+  does not need it
+
+### The plugin
+
+The plugin needs no separate install: it runs judgeloop from its own folder with any
+Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works in Claude Code,
+Codex, Grok and Antigravity, and ships one skill, `run`.
+
+Claude Code:
+
+```
+/plugin marketplace add <owner>/judgeloop
+```
+
+```
+/plugin install judgeloop@judgeloop
+```
+
+To try it from a checkout without installing it:
+
+```bash
+claude --plugin-dir /path/to/judgeloop
+```
+
+Codex:
+
+```bash
+codex plugin marketplace add <owner>/judgeloop
+```
+
+```bash
+codex plugin add judgeloop@judgeloop
+```
+
+Grok (Grok also loads plugins you installed in Claude Code):
+
+```bash
+grok plugin install <owner>/judgeloop
+```
+
+Antigravity, from a clone of this repository:
+
+```bash
+agy plugin install /path/to/judgeloop
+```
+
+### Sign in to the agent CLIs
+
+Install only the agents you will use. Each must work headless on its own before
+judgeloop can drive it.
+
+**Claude Code**
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```bash
+claude auth login
+```
+
+Check: `claude -p "say hi"` prints a reply.
+
+**Antigravity CLI** (`agy`): install it as its documentation describes, then run `agy`
+once to sign in.
+
+Check: `agy models` lists models, and `agy -p "say hi"` prints a reply.
+
+**Grok Build**
+
+```bash
+curl -fsSL https://x.ai/cli/install.sh | bash
+```
+
+```bash
+grok login
+```
+
+On a machine without a browser, use `grok login --device-code`.
+
+Check: `grok -p "say hi"` prints a reply.
+
+**Codex CLI**: install it as its documentation describes, then sign in:
+
+```bash
+codex login
+```
+
+Check: `codex exec "say hi"` prints a reply.
+
+### Shared memory (optional): claude-mem
+
+```bash
+npx claude-mem install
+```
+
+The installer sets up the local worker and lets you pick which agents to connect. To
+connect one agent directly:
+
+```bash
+npx claude-mem install --ide antigravity
+```
+
+Check that the worker is running:
+
+```bash
+curl -s http://127.0.0.1:37701/api/health
+```
+
+An agent that claude-mem does not capture still gets the shared memory: judgeloop writes
+it to `memory.md` for every judge. Without claude-mem, judgeloop warns
+and runs without memory; `--no-memory` turns it off.
+
+## Use with the plugin
+
+Once the plugin is installed and the agents you want are signed in, talk to your agent
+(Claude Code, Codex, Grok or Antigravity) in your own words, at any point in a session. No command is needed; in Claude Code and Grok you can also type
+`/judgeloop:run ...`.
+
+**Review your agent's work.** Ask it to have its work checked:
+
+> have grok and codex check what you just did
+
+> get the report reviewed by agy, at most 2 rounds, and block on minor findings
+
+Your agent is the worker. It sends the task and a summary of its work to the judges
+(`judgeloop review`), fixes the findings that come back, and sends it again, until they
+approve or the rounds run out. It tells you what the judges found and what it changed
+after each round. Nothing is committed or merged for you.
+
+**Hand a task to another agent.** Name a worker, or ask for another agent to do it:
+
+> have codex write a slugify function with tests, and let claude and grok judge it
+
+Your agent starts `judgeloop run` in the background: the worker you named does the task
+in its own git branch, and the judges loop with it. When it ends, your agent reports the
+verdicts and the branch, with the commands to merge it. It does not merge for you.
+
+If you name no judge, the skill uses `agy`. Name models the same way you would on the
+command line, such as "judge with `grok` and `claude:opus`". For settings you use every
+time, put a `judgeloop.toml` in the folder (see [Settings](#settings)).
+
+The judges, and the worker in `run`, start as their own CLI processes, each with its own
+sign-in, whichever agent hosts the plugin.
+
 ## How it works
 
 ### Review your own work (`judgeloop review`)
@@ -106,124 +262,12 @@ sequenceDiagram
     J->>J: quorum and block_on decide: approved, or the findings go back to the worker
 ```
 
-## Architecture
+## Use from the command line
 
-```mermaid
-flowchart LR
-    user([you or your agent]) --> cli[cli.py<br/>judgeloop review / run / agents]
-    cli --> config[config.py<br/>judgeloop.toml + flags]
-    cli --> review[review.py<br/>one judging round per call]
-    cli --> folder[folder.py<br/>plain folders: temporary git copy]
-    folder --> loop
-    review --> loop
-    cli --> loop[loop.py<br/>rounds, judges, report]
-    loop --> prompts[prompts.py<br/>worker and judge prompts]
-    loop --> verdict[verdict.py<br/>parse verdicts, quorum]
-    loop --> agents[agents.py<br/>one adapter per CLI]
-    loop --> gitops[gitops.py<br/>worktree, commits, diffs, revert]
-    loop --> memory[memory.py<br/>claude-mem HTTP client]
-    loop --> runs[(.judgeloop/runs/RUN-ID<br/>logs, diffs, verdicts, report)]
-    agents --> claude[[claude]]
-    agents --> agy[[agy]]
-    agents --> grok[[grok]]
-    agents --> codex[[codex]]
-    gitops --> repo[(your repo<br/>branch + worktree)]
-    memory --> cm[(claude-mem worker<br/>127.0.0.1:37701)]
-    claude -. own hooks .-> cm
-    agy -. own hooks .-> cm
-    codex -. own hooks .-> cm
-```
+The command line is what the plugin runs underneath. Use it directly in scripts, CI, or
+when you want full control over the flags.
 
-| Module | Owns |
-|--------|------|
-| `cli.py` | Command line, exit codes, printing the outcome |
-| `config.py` | Reading and checking settings once; agent names, rounds, quorum, severity |
-| `review.py` | `judgeloop review`: one round of judging per call, the review's state between calls |
-| `folder.py` | `judgeloop run` on a folder that is not a git repository: temporary copy, copy back on approval |
-| `loop.py` | The rounds: worker turn, commit, memory, parallel judges, revert, decision, `report.json` |
-| `agents.py` | Each CLI's worker and judge flags, session resume, parsing its streamed JSON |
-| `verdict.py` | The verdict shape, pulling it out of a judge's reply, approval and quorum rules |
-| `prompts.py` | What the worker and the judges are told |
-| `gitops.py` | Worktree and branch per run, one commit per round, diffs, reverting judge edits |
-| `memory.py` | claude-mem: wait for processing, merge run projects, read the timeline, save verdicts |
-
-judgeloop never calls a model API itself. Every model call goes through an agent CLI, so
-each agent uses its own sign-in, tools, settings and plugins.
-
-## Supported agents
-
-| Agent | CLI | As worker | As judge |
-|-------|-----|-----------|----------|
-| `claude` | Claude Code (`claude`) | `--permission-mode bypassPermissions` | `--permission-mode plan` |
-| `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
-| `grok` | Grok Build (`grok`) | `--always-approve` | `--always-approve` |
-| `codex` | Codex CLI (`codex exec`) | `--dangerously-bypass-approvals-and-sandbox` | read-only sandbox, approvals off: reads files and can run read-only commands, such as the tests |
-
-Workers run with permission prompts off, so judgeloop always puts the worker in its own
-git worktree, never in your checkout.
-
-## Setup
-
-### 1. Requirements
-
-- Python 3.11 or later
-- git 2.5 or later, installed and on your `PATH`. judgeloop uses it to isolate the work
-  and track every change: a branch and worktree per run, one commit per round, the diffs
-  the judges review, and reverting anything a judge changes. Your folder does not need to
-  be a git repository (see [Folders without git](#folders-without-git-judgeloop-run)).
-  Without git, judgeloop stops with exit code 2 and tells you to install it.
-- [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
-  does not need it
-
-### 2. Install judgeloop
-
-As a plugin, as a command-line tool, or both. Both run the same code.
-
-#### As a plugin
-
-The plugin needs no separate install: it runs judgeloop from its own folder with any
-Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works in Claude Code,
-Codex, Grok and Antigravity, and ships one skill, `run`.
-
-Claude Code:
-
-```
-/plugin marketplace add <owner>/judgeloop
-```
-
-```
-/plugin install judgeloop@judgeloop
-```
-
-To try it from a checkout without installing it:
-
-```bash
-claude --plugin-dir /path/to/judgeloop
-```
-
-Codex:
-
-```bash
-codex plugin marketplace add <owner>/judgeloop
-```
-
-```bash
-codex plugin add judgeloop@judgeloop
-```
-
-Grok (Grok also loads plugins you installed in Claude Code):
-
-```bash
-grok plugin install <owner>/judgeloop
-```
-
-Antigravity, from a clone of this repository:
-
-```bash
-agy plugin install /path/to/judgeloop
-```
-
-#### As a command-line tool
+### Install the command-line tool
 
 From a checkout:
 
@@ -231,121 +275,11 @@ From a checkout:
 uv tool install .
 ```
 
+Check it: `judgeloop agents` lists the supported agents.
+
 ```bash
 judgeloop agents
 ```
-
-### 3. Install and sign in to the agent CLIs
-
-Install only the agents you will use. Each must work headless on its own before
-judgeloop can drive it.
-
-**Claude Code**
-
-```bash
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-```bash
-claude auth login
-```
-
-Check: `claude -p "say hi"` prints a reply.
-
-**Antigravity CLI** (`agy`): install it as its documentation describes, then run `agy`
-once to sign in.
-
-Check: `agy models` lists models, and `agy -p "say hi"` prints a reply.
-
-**Grok Build**
-
-```bash
-curl -fsSL https://x.ai/cli/install.sh | bash
-```
-
-```bash
-grok login
-```
-
-On a machine without a browser, use `grok login --device-code`.
-
-Check: `grok -p "say hi"` prints a reply.
-
-**Codex CLI**: install it as its documentation describes, then sign in:
-
-```bash
-codex login
-```
-
-Check: `codex exec "say hi"` prints a reply.
-
-### 4. Shared memory (optional): claude-mem
-
-```bash
-npx claude-mem install
-```
-
-The installer sets up the local worker and lets you pick which agents to connect. To
-connect one agent directly:
-
-```bash
-npx claude-mem install --ide antigravity
-```
-
-Check that the worker is running:
-
-```bash
-curl -s http://127.0.0.1:37701/api/health
-```
-
-An agent that claude-mem does not capture still gets the shared memory: judgeloop writes
-it to `memory.md` for every judge. Without claude-mem, judgeloop warns
-and runs without memory; `--no-memory` turns it off.
-
-### 5. First run
-
-With the plugin, do something small in any folder, then ask your agent: "have agy check
-what you just did". From the command line, in any git repository with a clean `HEAD`:
-
-```bash
-judgeloop run "Add a slugify(text) function with tests" --worker claude --judge agy --rounds 2
-```
-
-## Use with the plugin
-
-Talk to your agent (Claude Code, Codex, Grok or Antigravity) in your own words, at any
-point in a session. No command is needed; in Claude Code and Grok you can also type
-`/judgeloop:run ...`.
-
-**Review your agent's work.** Ask it to have its work checked:
-
-> have grok and codex check what you just did
-
-> get the report reviewed by agy, at most 2 rounds, and block on minor findings
-
-Your agent is the worker. It sends the task and a summary of its work to the judges
-(`judgeloop review`), fixes the findings that come back, and sends it again, until they
-approve or the rounds run out. It tells you what the judges found and what it changed
-after each round. Nothing is committed or merged for you.
-
-**Hand a task to another agent.** Name a worker, or ask for another agent to do it:
-
-> have codex write a slugify function with tests, and let claude and grok judge it
-
-Your agent starts `judgeloop run` in the background: the worker you named does the task
-in its own git branch, and the judges loop with it. When it ends, your agent reports the
-verdicts and the branch, with the commands to merge it. It does not merge for you.
-
-If you name no judge, the skill uses `agy`. Name models the same way you would on the
-command line, such as "judge with `grok` and `claude:opus`". For settings you use every
-time, put a `judgeloop.toml` in the folder (see [Settings](#settings)).
-
-The judges, and the worker in `run`, start as their own CLI processes, each with its own
-sign-in, whichever agent hosts the plugin.
-
-## Use from the command line
-
-`judgeloop agents` lists the supported agents.
 
 ### `judgeloop review`: judge work that is already done
 
@@ -524,6 +458,62 @@ directory. git ignores that copy, so it never ends up in a commit.
   (Grok's headless plan mode refuses every command). judgeloop checks
   the worktree after the judges finish and reverts any file a judge changed; side effects
   of commands outside the worktree are not undone.
+
+## Supported agents
+
+| Agent | CLI | As worker | As judge |
+|-------|-----|-----------|----------|
+| `claude` | Claude Code (`claude`) | `--permission-mode bypassPermissions` | `--permission-mode plan` |
+| `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
+| `grok` | Grok Build (`grok`) | `--always-approve` | `--always-approve` |
+| `codex` | Codex CLI (`codex exec`) | `--dangerously-bypass-approvals-and-sandbox` | read-only sandbox, approvals off: reads files and can run read-only commands, such as the tests |
+
+Workers run with permission prompts off, so judgeloop always puts the worker in its own
+git worktree, never in your checkout.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([you or your agent]) --> cli[cli.py<br/>judgeloop review / run / agents]
+    cli --> config[config.py<br/>judgeloop.toml + flags]
+    cli --> review[review.py<br/>one judging round per call]
+    cli --> folder[folder.py<br/>plain folders: temporary git copy]
+    folder --> loop
+    review --> loop
+    cli --> loop[loop.py<br/>rounds, judges, report]
+    loop --> prompts[prompts.py<br/>worker and judge prompts]
+    loop --> verdict[verdict.py<br/>parse verdicts, quorum]
+    loop --> agents[agents.py<br/>one adapter per CLI]
+    loop --> gitops[gitops.py<br/>worktree, commits, diffs, revert]
+    loop --> memory[memory.py<br/>claude-mem HTTP client]
+    loop --> runs[(.judgeloop/runs/RUN-ID<br/>logs, diffs, verdicts, report)]
+    agents --> claude[[claude]]
+    agents --> agy[[agy]]
+    agents --> grok[[grok]]
+    agents --> codex[[codex]]
+    gitops --> repo[(your repo<br/>branch + worktree)]
+    memory --> cm[(claude-mem worker<br/>127.0.0.1:37701)]
+    claude -. own hooks .-> cm
+    agy -. own hooks .-> cm
+    codex -. own hooks .-> cm
+```
+
+| Module | Owns |
+|--------|------|
+| `cli.py` | Command line, exit codes, printing the outcome |
+| `config.py` | Reading and checking settings once; agent names, rounds, quorum, severity |
+| `review.py` | `judgeloop review`: one round of judging per call, the review's state between calls |
+| `folder.py` | `judgeloop run` on a folder that is not a git repository: temporary copy, copy back on approval |
+| `loop.py` | The rounds: worker turn, commit, memory, parallel judges, revert, decision, `report.json` |
+| `agents.py` | Each CLI's worker and judge flags, session resume, parsing its streamed JSON |
+| `verdict.py` | The verdict shape, pulling it out of a judge's reply, approval and quorum rules |
+| `prompts.py` | What the worker and the judges are told |
+| `gitops.py` | Worktree and branch per run, one commit per round, diffs, reverting judge edits |
+| `memory.py` | claude-mem: wait for processing, merge run projects, read the timeline, save verdicts |
+
+judgeloop never calls a model API itself. Every model call goes through an agent CLI, so
+each agent uses its own sign-in, tools, settings and plugins.
 
 ## Develop
 
