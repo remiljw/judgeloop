@@ -125,14 +125,23 @@ def _codex(event: dict, turn: Turn) -> Turn:
     kind = event.get("type")
     if kind == "thread.started":
         return Turn(event.get("thread_id"), turn.text, turn.ok)
-    if kind == "item.completed" and (event.get("item") or {}).get("type") == "agent_message":
-        return Turn(turn.session, str(event["item"].get("text") or ""), turn.ok)
+    if kind == "item.completed":
+        return _codex_item(event.get("item") or {}, turn)
     if kind == "turn.completed":
         return Turn(turn.session, turn.text, True)
     if kind in ("turn.failed", "error"):
-        message = (event.get("error") or {}).get("message") or event.get("message") or ""
-        return Turn(turn.session, str(message), False)
+        return Turn(turn.session, _codex_error(event), False)
     return turn
+
+
+def _codex_item(item: dict, turn: Turn) -> Turn:
+    if item.get("type") != "agent_message":
+        return turn
+    return Turn(turn.session, str(item.get("text") or ""), turn.ok)
+
+
+def _codex_error(event: dict) -> str:
+    return str((event.get("error") or {}).get("message") or event.get("message") or "")
 
 
 ADAPTERS: dict[str, Adapter] = {
