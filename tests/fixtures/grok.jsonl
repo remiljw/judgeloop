@@ -1,4 +1,7 @@
-{"type":"thought","data":"Checking the request."}
-{"type":"text","data":"h"}
-{"type":"text","data":"i"}
-{"type":"end","stopReason":"EndTurn","sessionId":"abc123","requestId":"xyz789"}
+{"type": "thought", "data": "The user wants a reply"}
+{"type": "thought", "data": " of exactly \"hi\"."}
+{"type": "thought", "data": "\n\nThe phrase \"hi\" is"}
+{"type": "thought", "data": " harmless. I will reply"}
+{"type": "thought", "data": " with it directly."}
+{"type": "text", "data": "hi"}
+{"type": "end", "stopReason": "end_turn", "sessionId": "01a248f5-a6e1-72e3-b50e-4099a39bdda3"}

@@ -21,9 +21,9 @@ def test_antigravity_output_recorded_from_a_real_run():
     assert turn == Turn(session="93dcaad4-a92e-44fe-9771-8adf4b682ac8", text="hi\n", ok=True)
 
 
-def test_grok_output_from_its_documented_format():
+def test_grok_output_recorded_from_a_real_run():
     turn = ADAPTERS["grok"].parse(lines("grok.jsonl"))
-    assert turn == Turn(session="abc123", text="hi", ok=True)
+    assert turn == Turn(session="01a248f5-a6e1-72e3-b50e-4099a39bdda3", text="hi", ok=True)
 
 
 def test_grok_error_event_is_a_failed_turn():
