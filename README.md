@@ -126,6 +126,10 @@ Check: `codex exec "say hi"` prints a reply.
 
 ### Shared memory (optional): claude-mem
 
+Recommended. With claude-mem, the judges see what the worker actually did, not only what
+it says it did, and every agent remembers earlier rounds and runs. See
+[Shared memory](#shared-memory-claude-mem) for what it adds.
+
 ```bash
 npx claude-mem install
 ```
@@ -402,6 +406,22 @@ When the worker and a judge use the same CLI, judgeloop warns: the same model re
 its own work tends to agree with itself.
 
 ## Shared memory (claude-mem)
+
+judgeloop works without memory, but judges then see only the files, the diffs and the
+worker's own account. [claude-mem](https://github.com/thedotmack/claude-mem) adds:
+
+- **Evidence, not claims.** claude-mem records what each agent did: the files it read
+  and changed, the commands it ran and their results. The judges compare the worker's
+  summary with that record instead of taking its word. This matters most for
+  `judgeloop review`, where the worker is your own agent and judgeloop has no session
+  log of it: claude-mem is the only record of how the work was done.
+- **One memory across vendors.** A Grok judge can see what a Claude worker did, and the
+  other way round, although the agents come from different companies and keep no shared
+  history otherwise.
+- **Memory across rounds and runs.** Verdicts and findings are saved, so judges do not
+  raise settled points again and do catch a mistake the worker repeats, and the next run
+  on the same project starts with the earlier decisions and findings instead of from
+  scratch.
 
 When a [claude-mem](https://github.com/thedotmack/claude-mem) worker is running
 (default `http://127.0.0.1:37701`), judgeloop uses it as the memory the agents share:
