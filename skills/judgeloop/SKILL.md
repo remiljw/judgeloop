@@ -1,7 +1,7 @@
 ---
 name: judgeloop
 description: "Have other agents (claude, agy, grok, codex) judge work until they approve - code, writing, research, data, anything. Use when the user asks to run judgeloop, or to have other agents check, verify, review or judge work: the work you just did in this session (you fix their findings), or a new task another agent should do."
-argument-hint: "[\"<task>\"] [--judge agent[:model]]... [--worker agent[:model]] [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
+argument-hint: "[review|run] [\"<task>\"] [--judge agent[:model]]... [--worker agent[:model]] [--rounds N] [--quorum any|all|majority] [--block-on minor|major|critical] [--criteria \"...\"] [--no-memory]"
 ---
 
 Use judgeloop for this request: $ARGUMENTS
@@ -11,19 +11,39 @@ Use judgeloop for this request: $ARGUMENTS
 The launcher is `scripts/judgeloop` in the folder of this SKILL.md
 (`<folder of this SKILL.md>/scripts/judgeloop`). Below, `JUDGELOOP` means that path.
 
-Use only the flags listed in `argument-hint` above. If the request names no judge, use
-`--judge agy`. Run judgeloop from the folder the work is in. Exit code 2 means an error:
-show its message.
+Use only the flags listed in `argument-hint` above. Run judgeloop from the folder the
+work is in. Exit code 2 means an error: show its message.
 
-## Pick the mode
+## 1. Pick the mode
 
-- **Review your own work** (the usual case): the user wants your work in this session
-  checked - "have grok check this", "get it reviewed", "judge what you did" - or the work
-  is already done. You are the worker: the judges review, you fix.
-- **Hand a new task to a worker**: the user wants another agent to do a task from
-  scratch, or names a `--worker`. Go to "Run a task" below.
+If the request starts with `review` or `run`, use that mode. Otherwise choose, and say in
+one line which mode you chose and why:
 
-## Review your own work
+- **review** - review your own work (the usual case): the user wants your work in this
+  session checked - "have grok check this", "get it reviewed", "judge what you did" - or
+  the work is already done. You are the worker: the judges review, you fix.
+- **run** - hand a new task to a worker: the user wants another agent to do a task from
+  scratch, or names a `--worker`. Go to "3b. Run a task" below.
+
+## 2. Pick the judges
+
+1. If the request names judges (`--judge agent[:model]`, or in words such as "have grok
+   and claude opus check it"), use them: one `--judge` per judge, `agent:model` when a
+   model is named.
+2. Otherwise run `"JUDGELOOP" config`. If it prints judges, use them (pass no `--judge`;
+   judgeloop reads them itself) and tell the user which judges, and that they come from
+   the settings file it names.
+3. Otherwise ask the user which agents should judge, and with which models, before you
+   run anything. Offer the agents that `"JUDGELOOP" agents` shows as installed, except the
+   agent you are running in, so the work is not judged by the agent that did it (unless
+   the user asks for that). A model is each agent's own model name, such as `opus` or
+   `haiku` for claude; leave it out to use the agent's default. Mention that you can save
+   their answer as their default judges: if they want that, write it to the user settings
+   file that `"JUDGELOOP" config` names, as `judges = ["agent:model", ...]`.
+
+Never pick a judge the user did not name or set.
+
+## 3a. Review your own work
 
 1. Run, in the foreground (you need the result):
    `"JUDGELOOP" review "<the task the work is for>" --summary "<what you did and how you checked it>" <flags>`
@@ -37,7 +57,7 @@ show its message.
 4. Repeat until approved or rejected. Tell the user briefly after each round what the
    judges found and what you changed. Any `note:` lines go to the user too.
 
-## Run a task
+## 3b. Run a task
 
 1. Run `"JUDGELOOP" run "<task>" <flags>`, in the background if your tools allow it: a run
    takes minutes. Tell the user it started, with the worker and judges.

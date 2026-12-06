@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,14 +56,31 @@ class Config:
             raise ConfigError("two judges share a label; give them different models")
 
 
-def load(path: Path | None, **overrides) -> Config:
-    """Read a TOML file (optional), then apply non-empty overrides from the command line."""
-    raw = tomllib.loads(path.read_text()) if path else {}
+def user_config_path() -> Path:
+    """Your own defaults for every folder: $XDG_CONFIG_HOME/judgeloop/judgeloop.toml."""
+    base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(base) / "judgeloop" / "judgeloop.toml"
+
+
+def read(paths: Path | None | Sequence[Path | None]) -> dict:
+    """The TOML settings files that exist, merged in order: later files win."""
+    if paths is None or isinstance(paths, Path):
+        paths = [paths]
+    raw: dict = {}
+    for path in paths:
+        if path is not None and path.is_file():
+            raw.update(tomllib.loads(path.read_text()))
+    return raw
+
+
+def load(paths: Path | None | Sequence[Path | None], **overrides) -> Config:
+    """Read the settings files, then apply non-empty overrides from the command line."""
+    raw = read(paths)
     raw.update({k: v for k, v in overrides.items() if v not in (None, (), [])})
     try:
         return Config(
-            worker=_agent(raw.get("worker", "claude")),
-            judges=tuple(_agent(j) for j in raw.get("judges", ())),
+            worker=parse_agent(raw.get("worker", "claude")),
+            judges=tuple(parse_agent(j) for j in raw.get("judges", ())),
             max_rounds=int(raw.get("max_rounds", 3)),
             quorum=Quorum(raw.get("quorum", "all")),
             block_on=Severity[str(raw.get("block_on", "major")).upper()],
@@ -78,7 +97,8 @@ def load(path: Path | None, **overrides) -> Config:
         raise ConfigError(f"bad setting: {error}") from error
 
 
-def _agent(raw: object) -> AgentSpec:
+def parse_agent(raw: object) -> AgentSpec:
+    """`name`, `name:model`, or a table with agent, model and args."""
     if isinstance(raw, str):
         name, _, model = raw.partition(":")
         return AgentSpec(name, model or None)

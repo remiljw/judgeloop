@@ -1,6 +1,6 @@
 import pytest
 
-from judgeloop.config import AgentSpec, ConfigError, load, warnings
+from judgeloop.config import AgentSpec, ConfigError, load, user_config_path, warnings
 from judgeloop.verdict import Quorum, Severity
 
 
@@ -43,3 +43,21 @@ def test_bad_settings_are_rejected(overrides, message):
 def test_warns_when_a_vendor_judges_its_own_work():
     assert warnings(load(None, worker="claude", judges=["claude:haiku"])) != []
     assert warnings(load(None, worker="claude", judges=["agy"])) == []
+
+
+def test_user_settings_then_project_settings_then_flags(tmp_path):
+    user = tmp_path / "user.toml"
+    user.write_text('judges = ["agy:pro", "claude:opus"]\nmax_rounds = 4\nquorum = "any"\n')
+    project = tmp_path / "project.toml"
+    project.write_text("max_rounds = 2\n")
+    config = load([user, project, None], block_on="minor")
+    assert config.judges == (AgentSpec("agy", "pro"), AgentSpec("claude", "opus"))
+    assert (config.max_rounds, config.quorum, config.block_on) == (2, Quorum.ANY, Severity.MINOR)
+
+
+def test_the_user_settings_file_follows_xdg(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    assert user_config_path() == tmp_path / "judgeloop" / "judgeloop.toml"
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert user_config_path() == tmp_path / ".config" / "judgeloop" / "judgeloop.toml"

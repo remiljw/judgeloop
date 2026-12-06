@@ -189,9 +189,16 @@ Your agent starts `judgeloop run` in the background: the worker you named does t
 in its own git branch, and the judges loop with it. When it ends, your agent reports the
 verdicts and the branch, with the commands to merge it. It does not merge for you.
 
-If you name no judge, the skill uses `agy`. Name models the same way you would on the
-command line, such as "judge with `grok` and `claude:opus`". For settings you use every
-time, put a `judgeloop.toml` in the folder (see [Settings](#settings)).
+**Pick the mode yourself** by starting with it: `/judgeloop review ...` or
+`/judgeloop run ...`. Otherwise the skill chooses and tells you which one it picked.
+
+**Choosing the judges and their models.** Name them in your request: "have grok and
+`claude:opus` check it". A model is written `agent:model`, using that agent's own model
+names (for example `opus` or `haiku` for claude; leave it out for the agent's default).
+If you name none, the skill uses your saved default judges, and if you have none, it
+asks you, offering the agents installed on your machine except the one you are talking
+to. It can save your answer as your default: in `~/.config/judgeloop/judgeloop.toml`
+(see [Settings](#settings)).
 
 The judges, and the worker in `run`, start as their own CLI processes, each with its own
 sign-in, whichever agent runs the skill.
@@ -292,7 +299,8 @@ From a checkout:
 uv tool install .
 ```
 
-Check it: `judgeloop agents` lists the supported agents.
+Check it: `judgeloop agents` lists the supported agents and which are installed, and
+`judgeloop config` shows your settings files and the judges they set.
 
 ```bash
 judgeloop agents
@@ -384,7 +392,20 @@ Either way, the files the worker added or changed are kept in
 
 ## Settings
 
-Put a `judgeloop.toml` in the repository root. Command-line flags override it.
+Settings come from up to two TOML files, then the command-line flags, each overriding
+the one before:
+
+1. Your user settings, for every folder: `~/.config/judgeloop/judgeloop.toml`
+   (`$XDG_CONFIG_HOME/judgeloop/judgeloop.toml` when that is set). Put your usual judges
+   and models here:
+
+   ```toml
+   judges = ["agy:<model>", "claude:opus"]
+   ```
+
+2. The folder's own `judgeloop.toml` (or the file `--config` names).
+
+`judgeloop config` shows which files exist and the judges they set. A full example:
 
 ```toml
 max_rounds = 3          # most review rounds; 1 = one review, no fix round

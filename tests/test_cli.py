@@ -1,8 +1,16 @@
+import pytest
 from pathlib import Path
 
 from judgeloop.cli import main, runner_for
 from judgeloop.loop import Report
 from judgeloop.verdict import Finding, Severity, Verdict
+
+
+@pytest.fixture(autouse=True)
+def no_user_settings(tmp_path, monkeypatch):
+    """Keep the real ~/.config/judgeloop out of the tests."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    return tmp_path / "xdg" / "judgeloop" / "judgeloop.toml"
 
 
 class FakeRun:
@@ -50,9 +58,15 @@ def test_bad_config_exits_2(tmp_path, capsys):
     assert "unknown agent" in capsys.readouterr().err
 
 
-def test_agents_lists_the_adapters(capsys):
+def test_agents_lists_the_adapters_and_which_are_installed(tmp_path, monkeypatch, capsys):
+    grok = tmp_path / "grok"
+    grok.write_text("#!/bin/sh\n")
+    grok.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
     assert main(["agents"]) == 0
-    assert capsys.readouterr().out.split() == ["agy", "claude", "codex", "grok"]
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[0] for line in lines] == ["agy", "claude", "codex", "grok"]
+    assert lines[3].endswith("installed") and lines[0].endswith("not installed")
 
 
 def test_a_plain_folder_runs_on_a_copy_and_a_git_repo_in_place(tmp_path):
@@ -126,3 +140,32 @@ def test_a_review_error_exits_2(tmp_path, capsys):
     code = main(["review", "--review", "r9", "--summary", "x", "--repo", str(tmp_path),
                  "--judge", "agy", "--no-memory"], review=fake)
     assert code == 2 and "no review r9" in capsys.readouterr().err
+
+
+def test_run_takes_the_judges_from_the_user_settings(tmp_path, no_user_settings):
+    no_user_settings.parent.mkdir(parents=True)
+    no_user_settings.write_text('judges = ["grok:fast"]\n')
+    run = FakeRun("approved")
+    main(["run", "t", "--repo", str(tmp_path), "--no-memory"], run=run)
+    assert [j.label for j in run.seen[0].judges] == ["grok/fast"]
+
+
+def test_config_shows_the_settings_files_and_the_judges(tmp_path, no_user_settings, capsys):
+    no_user_settings.parent.mkdir(parents=True)
+    no_user_settings.write_text('judges = ["agy:pro", "claude:opus"]\n')
+    assert main(["config", "--repo", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert f"user settings: {no_user_settings} (found)" in out
+    assert f"project settings: {tmp_path.resolve() / 'judgeloop.toml'} (not found)" in out
+    assert "judges: agy/pro, claude/opus" in out
+
+
+def test_config_says_when_no_judges_are_set(tmp_path, capsys):
+    assert main(["config", "--repo", str(tmp_path)]) == 0
+    assert "judges: not set" in capsys.readouterr().out
+
+
+def test_a_missing_config_file_given_on_the_command_line_exits_2(tmp_path, capsys):
+    code = main(["run", "t", "--repo", str(tmp_path), "--config", str(tmp_path / "nope.toml"),
+                 "--judge", "agy"], run=FakeRun("approved"))
+    assert code == 2 and "nope.toml" in capsys.readouterr().err
