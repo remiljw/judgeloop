@@ -21,7 +21,7 @@ for (run the tests, verify facts, recompute numbers), then return a verdict.
 
 judgeloop uses git to isolate and record the work. Your folder does not need to be a
 git repository: for a plain folder, judgeloop works on a temporary git copy and copies
-the result back only when the judges approve (see [Folders without git](#folders-without-git)).
+the result back only when the judges approve (see [Folders without git](#folders-without-git-judgeloop-run)).
 
 ## How it works
 
@@ -170,30 +170,22 @@ git worktree, never in your checkout.
 - git 2.5 or later, installed and on your `PATH`. judgeloop uses it to isolate the work
   and track every change: a branch and worktree per run, one commit per round, the diffs
   the judges review, and reverting anything a judge changes. Your folder does not need to
-  be a git repository (see [Folders without git](#folders-without-git)).
+  be a git repository (see [Folders without git](#folders-without-git-judgeloop-run)).
   Without git, judgeloop stops with exit code 2 and tells you to install it.
 - [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
   does not need it
 
 ### 2. Install judgeloop
 
-Either as a command-line tool or as a Claude Code plugin. Both run the same code.
+As a plugin, as a command-line tool, or both. Both run the same code.
 
-**Command line**, from a checkout:
+#### As a plugin
 
-```bash
-uv tool install .
-```
+The plugin needs no separate install: it runs judgeloop from its own folder with any
+Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works in Claude Code,
+Codex, Grok and Antigravity, and ships one skill, `run`.
 
-```bash
-judgeloop agents
-```
-
-**As a plugin.** The plugin needs no separate install: it runs judgeloop from its own
-folder with any Python 3.11+ on your `PATH` (or the one in `JUDGELOOP_PYTHON`). It works
-in Claude Code, Codex, Grok and Antigravity; it ships one skill, `run`.
-
-In Claude Code:
+Claude Code:
 
 ```
 /plugin marketplace add <owner>/judgeloop
@@ -203,23 +195,13 @@ In Claude Code:
 /plugin install judgeloop@judgeloop
 ```
 
-Then, inside any git repository:
-
-```
-/judgeloop:run "Add a slugify(text) function with tests" --judge agy --judge grok --rounds 2
-```
-
-Claude starts the run in the background and reports the verdicts, the branch and the
-commands to merge it when the run ends. The Claude Code session you type in is not the
-worker: judgeloop starts its own worker and judge sessions.
-
-To try the plugin from a checkout without installing it:
+To try it from a checkout without installing it:
 
 ```bash
 claude --plugin-dir /path/to/judgeloop
 ```
 
-In Codex:
+Codex:
 
 ```bash
 codex plugin marketplace add <owner>/judgeloop
@@ -229,26 +211,29 @@ codex plugin marketplace add <owner>/judgeloop
 codex plugin add judgeloop@judgeloop
 ```
 
-In Grok (Grok also loads plugins you installed in Claude Code):
+Grok (Grok also loads plugins you installed in Claude Code):
 
 ```bash
 grok plugin install <owner>/judgeloop
 ```
 
-In Antigravity, from a clone of this repository:
+Antigravity, from a clone of this repository:
 
 ```bash
 agy plugin install /path/to/judgeloop
 ```
 
-You do not need a command: ask your agent in your own words, at any point in a session,
-for example "have grok and codex check what you just did" or "get this reviewed by agy".
-The skill reviews your agent's own work (`judgeloop review`) unless you ask for another
-agent to do a task (`judgeloop run`). In Grok and Claude Code you can also type
-`/judgeloop:run ...`.
+#### As a command-line tool
 
-When one agent hosts the run, the other agents still start as their own CLI processes,
-each with its own sign-in.
+From a checkout:
+
+```bash
+uv tool install .
+```
+
+```bash
+judgeloop agents
+```
 
 ### 3. Install and sign in to the agent CLIs
 
@@ -319,15 +304,76 @@ and runs without memory; `--no-memory` turns it off.
 
 ### 5. First run
 
-In any git repository with a clean `HEAD`:
+With the plugin, do something small in any folder, then ask your agent: "have agy check
+what you just did". From the command line, in any git repository with a clean `HEAD`:
 
 ```bash
 judgeloop run "Add a slugify(text) function with tests" --worker claude --judge agy --rounds 2
 ```
 
-## Use
+## Use with the plugin
 
-Run it from inside the git repository the work belongs to:
+Talk to your agent (Claude Code, Codex, Grok or Antigravity) in your own words, at any
+point in a session. No command is needed; in Claude Code and Grok you can also type
+`/judgeloop:run ...`.
+
+**Review your agent's work.** Ask it to have its work checked:
+
+> have grok and codex check what you just did
+
+> get the report reviewed by agy, at most 2 rounds, and block on minor findings
+
+Your agent is the worker. It sends the task and a summary of its work to the judges
+(`judgeloop review`), fixes the findings that come back, and sends it again, until they
+approve or the rounds run out. It tells you what the judges found and what it changed
+after each round. Nothing is committed or merged for you.
+
+**Hand a task to another agent.** Name a worker, or ask for another agent to do it:
+
+> have codex write a slugify function with tests, and let claude and grok judge it
+
+Your agent starts `judgeloop run` in the background: the worker you named does the task
+in its own git branch, and the judges loop with it. When it ends, your agent reports the
+verdicts and the branch, with the commands to merge it. It does not merge for you.
+
+If you name no judge, the skill uses `agy`. Name models the same way you would on the
+command line, such as "judge with `grok` and `claude:opus`". For settings you use every
+time, put a `judgeloop.toml` in the folder (see [Settings](#settings)).
+
+The judges, and the worker in `run`, start as their own CLI processes, each with its own
+sign-in, whichever agent hosts the plugin.
+
+## Use from the command line
+
+`judgeloop agents` lists the supported agents.
+
+### `judgeloop review`: judge work that is already done
+
+Use it to have work you (or an agent) did checked. It is what the plugin runs. The first
+call names the task and summarizes the work:
+
+```bash
+judgeloop review "Write summary.md: three bullets from facts.txt" --summary "Wrote summary.md" --judge codex
+```
+
+It prints the status (`approved`, `changes_requested` or `rejected`), the verdicts and a
+review id. With `changes_requested` it ends with the findings: fix them, then call again
+with the id and what you changed:
+
+```bash
+judgeloop review --review <id> --summary "Fixed the country, added the third bullet" --judge codex
+```
+
+Each judge resumes its own session, so it remembers its earlier findings. The review ends
+when the judges approve (exit 0) or after `--rounds` rounds (`rejected`, exit 1).
+Reviews are kept in `.judgeloop/reviews/<id>/`. In a git repository the judges diff
+against `HEAD` at the first call; if the work is already committed, pass
+`--base <the commit before it>`. Review mode does not change your files: if a judge
+edits one anyway, the output says which.
+
+### `judgeloop run`: a worker agent does a new task
+
+Run it from inside the folder the work belongs to:
 
 ```bash
 judgeloop run "Add a --dry-run flag to the sync command, with tests" --worker claude --judge agy --judge grok --rounds 3
@@ -368,33 +414,7 @@ git merge judgeloop/<run-id>
 git worktree remove .judgeloop/worktrees/<run-id>
 ```
 
-`judgeloop agents` lists the supported agents.
-
-### Review work you already did
-
-This is what an agent runs when you ask it to have its work checked; you can run it
-yourself too. The first call names the task and summarizes the work:
-
-```bash
-judgeloop review "Write summary.md: three bullets from facts.txt" --summary "Wrote summary.md" --judge codex
-```
-
-It prints the status (`approved`, `changes_requested` or `rejected`), the verdicts and a
-review id. With `changes_requested` it ends with the findings: fix them, then call again
-with the id and what you changed:
-
-```bash
-judgeloop review --review <id> --summary "Fixed the country, added the third bullet" --judge codex
-```
-
-Each judge resumes its own session, so it remembers its earlier findings. The review ends
-when the judges approve (exit 0) or after `--rounds` rounds (`rejected`, exit 1).
-Reviews are kept in `.judgeloop/reviews/<id>/`. In a git repository the judges diff
-against `HEAD` at the first call; if the work is already committed, pass
-`--base <the commit before it>`. Review mode does not change your files: if a judge
-edits one anyway, the output says which.
-
-### Folders without git
+### Folders without git (`judgeloop run`)
 
 `--repo` can point at any folder. When it is not a git repository, judgeloop:
 
