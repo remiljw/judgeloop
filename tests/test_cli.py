@@ -75,3 +75,9 @@ def test_a_folder_run_shows_the_folder_instead_of_a_branch(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "branch:" not in out and "worktree:" not in out
     assert f"folder: {tmp_path}" in out
+
+
+def test_without_git_installed_it_says_so_and_exits_2(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert main(["run", "t", "--repo", str(tmp_path), "--judge", "agy", "--no-memory"]) == 2
+    assert "judgeloop needs git" in capsys.readouterr().err

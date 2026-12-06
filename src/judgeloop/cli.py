@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,6 +24,10 @@ def main(argv: list[str] | None = None, run=None) -> int:
     if args.command == "agents":
         print("\n".join(sorted(ADAPTERS)))
         return 0
+    if shutil.which("git") is None:
+        print("judgeloop: judgeloop needs git, and it is not on your PATH. "
+              "Install it from https://git-scm.com/downloads", file=sys.stderr)
+        return 2
     repo = Path(args.repo).resolve()
     config_path = Path(args.config) if args.config else _default_config(repo)
     try:

@@ -122,6 +122,7 @@ git worktree, never in your checkout.
   and track every change: a branch and worktree per run, one commit per round, the diffs
   the judges review, and reverting anything a judge changes. Your folder does not need to
   be a git repository (see [Folders without git](#folders-without-git)).
+  Without git, judgeloop stops with exit code 2 and tells you to install it.
 - [uv](https://docs.astral.sh/uv/), only to install the command-line tool; the plugin
   does not need it
 
