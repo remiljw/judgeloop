@@ -24,8 +24,9 @@ Call = Callable[[list[str], Path, int], list[str]]
 
 class Memory(Protocol):
     def wait_idle(self) -> None: ...
-    def search(self, query: str) -> str: ...
+    def recall(self) -> str: ...
     def save(self, title: str, text: str) -> None: ...
+    def absorb(self, marker: str) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def _stderr(message: str) -> None:
 @dataclass
 class _Run:
     config: Config
+    run_id: str
     task: str
     worktree: Path
     run_dir: Path
@@ -102,7 +104,8 @@ class _Run:
         if self.memory is None:
             return ""
         self.memory.wait_idle()
-        return self.memory.search(self.task)
+        self.memory.absorb(self.run_id)
+        return self.memory.recall()
 
     def remember(self, verdict: Verdict, round_number: int) -> None:
         if self.memory is None:
@@ -129,7 +132,7 @@ def run_loop(config: Config, task: str, repo: Path, call: Call = run_cli,
     branch = f"judgeloop/{run_id}"
     base = add_worktree(repo, worktree, branch)
     (run_dir / "task.md").write_text(task + "\n")
-    run = _Run(config, task, worktree, run_dir, branch, base, call, memory, log)
+    run = _Run(config, run_id, task, worktree, run_dir, branch, base, call, memory, log)
     log(f"run {run_id}: worktree {worktree}")
     return _finish(run, *_rounds(run))
 
@@ -186,6 +189,8 @@ def _plain(verdicts: Sequence[Verdict]) -> list[dict]:
 
 
 def _finish(run: _Run, status: str, rounds: int, verdicts: tuple[Verdict, ...]) -> Report:
+    if run.memory is not None:
+        run.memory.absorb(run.run_id)
     report = Report(status, rounds, run.branch, run.worktree, run.run_dir, verdicts, tuple(run.notes))
     (run.run_dir / "report.json").write_text(json.dumps({
         "status": status, "rounds": rounds, "task": run.task, "branch": run.branch,

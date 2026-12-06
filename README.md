@@ -19,7 +19,7 @@ task ──▶ worker ──▶ commit ──▶ judges (in parallel) ──▶ 
 | Agent | CLI | As worker | As judge |
 |-------|-----|-----------|----------|
 | `claude` | Claude Code (`claude`) | `--permission-mode bypassPermissions` | `--permission-mode plan` |
-| `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode (headless tool requests are not auto-approved) |
+| `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
 | `grok` | Grok Build (`grok`) | `--always-approve` | `--permission-mode plan` |
 
 Each CLI must be installed and signed in. Workers run with permission prompts off, so
@@ -108,8 +108,14 @@ its own work tends to agree with itself.
 When a [claude-mem](https://github.com/thedotmack/claude-mem) worker is running
 (default `http://127.0.0.1:37701`), judgeloop uses it as the memory the agents share:
 
+- claude-mem files each session under a project named after its working directory, so
+  the worker's sessions in the run's worktree land in a project such as
+  `<repo>/<run-id>`. judgeloop merges every project named after the run into the repo's
+  project (the folder name, or `project` in the settings), before judging and at the end,
+  so all agents and later runs share one memory.
 - Before the judges start, it waits until claude-mem has stored what the worker just
-  did, then searches the project's memory for the task and gives the result to the judges.
+  did, then gives the judges the repo project's memory timeline (what claude-mem shows an
+  agent at session start), which includes this run.
 - After each review, it saves the verdict and its findings to the project's memory, so
   later rounds and later runs see them.
 - Agents that have claude-mem installed can also query it themselves during the review.
@@ -144,8 +150,10 @@ round-1/
 - The worker runs without permission prompts. It works in a separate worktree, but it
   can still run any command on your machine. Run judgeloop in a container or VM when the
   task or repository is not trusted.
-- Judges run read-only where the CLI supports it. judgeloop also checks the worktree
-  after the judges finish, and reverts any change a judge made.
+- Claude and Grok judges run in plan mode (read-only). An Antigravity judge runs in its
+  default mode, which can run commands, so it can run the tests itself. judgeloop checks
+  the worktree after the judges finish and reverts any file a judge changed; side effects
+  of commands outside the worktree are not undone.
 
 ## Develop
 

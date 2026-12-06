@@ -47,7 +47,7 @@ def judge(task: str, criteria: str | None, round_dir: Path, base: str, previous:
         f"- {round_dir / 'worker.jsonl'}: the worker's raw session log (tool calls, outputs, "
         "and any reasoning its CLI exposes)",
         f"- {round_dir / 'worker-summary.md'}: the worker's own summary",
-        f"- {round_dir / 'memory.md'}: shared memory (claude-mem) related to this task",
+        f"- {round_dir / 'memory.md'}: shared memory (claude-mem): this repository's recent timeline, including this run",
     ]
     if previous:
         files.append(f"- {previous}: the verdicts from the round before")

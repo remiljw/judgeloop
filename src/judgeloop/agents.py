@@ -116,7 +116,8 @@ ADAPTERS: dict[str, Adapter] = {
             base=("agy", "--output-format", "stream-json"),
             worker_flags=("--dangerously-skip-permissions",),
             # agy's plan mode writes a plan instead of answering, so judges run in the
-            # default mode, where headless tool requests are not auto-approved.
+            # default mode. There it can run commands (tests, for example); the loop
+            # reverts any file change, but command side effects outside the worktree stay.
             judge_flags=(),
             resume_flag="--conversation",
             model_flag="--model",

@@ -26,26 +26,43 @@ class ClaudeMem:
             time.sleep(2)
         self.warn(f"claude-mem still busy after {self.wait}s; judging with what is stored")
 
-    def search(self, query: str) -> str:
-        params = urllib.parse.urlencode({"query": query, "project": self.project, "limit": 20})
-        result = self._get(f"/api/search?{params}")
-        content = (result or {}).get("content") or []
-        return "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
+    def recall(self) -> str:
+        """The project's memory timeline, as claude-mem gives agents at session start."""
+        query = urllib.parse.urlencode({"project": self.project})
+        return self._request(f"/api/context/inject?{query}", None) or ""
 
     def save(self, title: str, text: str) -> None:
         body = {"title": title, "text": text, "project": self.project}
         self._request("/api/memory/save", json.dumps(body).encode())
 
-    def _get(self, path: str) -> dict | None:
-        return self._request(path, None)
+    def absorb(self, marker: str) -> None:
+        """Merge projects named after this run into the repo's project.
 
-    def _request(self, path: str, data: bytes | None) -> dict | None:
+        claude-mem files a session under a project derived from its working directory, so
+        sessions in the run's worktree land in a project such as "<repo>/<run-id>". Merging
+        keeps one shared memory for the repo across agents and runs.
+        """
+        listing = self._get("/api/projects") or {}
+        for project in listing.get("projects") or []:
+            if marker in project and project != self.project:
+                body = {"from": project, "into": self.project}
+                self._request("/api/projects/merge", json.dumps(body).encode())
+
+    def _get(self, path: str) -> dict | None:
+        text = self._request(path, None)
+        try:
+            return json.loads(text) if text else None
+        except ValueError:
+            self.warn(f"claude-mem {path} returned no JSON")
+            return None
+
+    def _request(self, path: str, data: bytes | None) -> str | None:
         request = urllib.request.Request(
             self.url + path, data=data, headers={"Content-Type": "application/json"}
         )
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                return json.loads(response.read() or b"{}")
+                return response.read().decode()
         except (OSError, ValueError) as error:
             self.warn(f"claude-mem {path.split('?')[0]} failed: {error}")
             return None

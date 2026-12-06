@@ -179,12 +179,16 @@ class FakeMemory:
     def __init__(self):
         self.saved = []
         self.waited = 0
+        self.absorbed = []
+
+    def absorb(self, marker):
+        self.absorbed.append(marker)
 
     def wait_idle(self):
         self.waited += 1
 
-    def search(self, query):
-        return f"past notes about {query}"
+    def recall(self):
+        return "past notes"
 
     def save(self, title, text):
         self.saved.append((title, text))
@@ -196,9 +200,11 @@ def test_memory_is_shared_with_the_judge_and_verdicts_are_saved(repo):
     report = run(repo, config("agy", rounds=1), agents, memory=memory)
 
     memory_file = report.run_dir / "round-1" / "memory.md"
-    assert memory_file.read_text() == "past notes about add hello.py"
+    assert memory_file.read_text() == "past notes"
     assert str(memory_file) in agents.prompts("agy")[0]
     assert memory.waited == 1
+    run_id = report.run_dir.name
+    assert memory.absorbed == [run_id, run_id]  # before judging, and at the end
     title, text = memory.saved[0]
     assert "agy" in title and "bug x" in text
 
