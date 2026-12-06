@@ -8,11 +8,90 @@ Any supported agent can be the worker, and any can be a judge. The judges are fu
 too: they read the code, the diff, the worker's session log and the shared memory, then
 return a verdict.
 
+## How it works
+
+```mermaid
+flowchart TD
+    start([judgeloop run]) --> wt[Create branch judgeloop/RUN-ID<br/>and its worktree from HEAD]
+    wt --> work[Worker works on the task<br/>or on the open findings]
+    work --> ok{Worker turn<br/>succeeded?}
+    ok -- no --> failed([worker_failed, exit 1])
+    ok -- yes --> commit[Commit the round<br/>write diff.patch and changes.patch]
+    commit --> mem[Wait for claude-mem to store the round<br/>merge run projects into the repo project<br/>write memory.md]
+    mem --> judges[Judges review in parallel<br/>each returns a JSON verdict]
+    judges --> revert[Revert any file a judge changed<br/>save verdicts to claude-mem]
+    revert --> quorum{Quorum<br/>approves?}
+    quorum -- yes --> approved([approved, exit 0])
+    quorum -- no --> more{Rounds<br/>left?}
+    more -- yes --> work
+    more -- no --> rejected([rejected, exit 1])
 ```
-task ──▶ worker ──▶ commit ──▶ judges (in parallel) ──▶ approved? ──▶ done
-            ▲                                              │ no
-            └──────────────── findings ◀───────────────────┘
+
+One round in detail:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant J as judgeloop
+    participant W as Worker agent
+    participant G as git worktree
+    participant M as claude-mem
+    participant R as Judge agents
+
+    J->>W: task (round 1) or findings (later rounds), resuming its session
+    W->>G: edit files, run tests
+    W-->>J: summary
+    J->>G: commit "judgeloop round N", write the diffs
+    J->>M: wait until processed, merge run projects, read the timeline
+    par each judge
+        J->>R: review prompt with paths to diff, worker log, summary, memory
+        R->>G: read the code, maybe run the tests
+        R->>M: query memory (when the judge has claude-mem tools)
+        R-->>J: reply ending in a JSON verdict
+        opt no readable verdict
+            J->>R: ask once more for the JSON only
+        end
+    end
+    J->>G: revert anything a judge changed
+    J->>M: save each verdict
+    J->>J: quorum and block_on decide: approved, or the findings go back to the worker
 ```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([you]) --> cli[cli.py<br/>judgeloop run / agents]
+    cli --> config[config.py<br/>judgeloop.toml + flags]
+    cli --> loop[loop.py<br/>rounds, judges, report]
+    loop --> prompts[prompts.py<br/>worker and judge prompts]
+    loop --> verdict[verdict.py<br/>parse verdicts, quorum]
+    loop --> agents[agents.py<br/>one adapter per CLI]
+    loop --> gitops[gitops.py<br/>worktree, commits, diffs, revert]
+    loop --> memory[memory.py<br/>claude-mem HTTP client]
+    loop --> runs[(.judgeloop/runs/RUN-ID<br/>logs, diffs, verdicts, report)]
+    agents --> claude[[claude]]
+    agents --> agy[[agy]]
+    agents --> grok[[grok]]
+    gitops --> repo[(your repo<br/>branch + worktree)]
+    memory --> cm[(claude-mem worker<br/>127.0.0.1:37701)]
+    claude -. own hooks .-> cm
+    agy -. own hooks .-> cm
+```
+
+| Module | Owns |
+|--------|------|
+| `cli.py` | Command line, exit codes, printing the outcome |
+| `config.py` | Reading and checking settings once; agent names, rounds, quorum, severity |
+| `loop.py` | The rounds: worker turn, commit, memory, parallel judges, revert, decision, `report.json` |
+| `agents.py` | Each CLI's worker and judge flags, session resume, parsing its streamed JSON |
+| `verdict.py` | The verdict shape, pulling it out of a judge's reply, approval and quorum rules |
+| `prompts.py` | What the worker and the judges are told |
+| `gitops.py` | Worktree and branch per run, one commit per round, diffs, reverting judge edits |
+| `memory.py` | claude-mem: wait for processing, merge run projects, read the timeline, save verdicts |
+
+judgeloop never calls a model API itself. Every model call goes through an agent CLI, so
+each agent uses its own sign-in, tools, settings and plugins.
 
 ## Supported agents
 
@@ -22,10 +101,18 @@ task ──▶ worker ──▶ commit ──▶ judges (in parallel) ──▶ 
 | `agy` | Antigravity CLI (`agy`) | `--dangerously-skip-permissions` | default mode: reads files and can run commands, such as the tests |
 | `grok` | Grok Build (`grok`) | `--always-approve` | `--permission-mode plan` |
 
-Each CLI must be installed and signed in. Workers run with permission prompts off, so
-judgeloop always puts the worker in its own git worktree, never in your checkout.
+Workers run with permission prompts off, so judgeloop always puts the worker in its own
+git worktree, never in your checkout.
 
-## Install
+## Setup
+
+### 1. Requirements
+
+- Python 3.11 or later
+- git
+- [uv](https://docs.astral.sh/uv/)
+
+### 2. Install judgeloop
 
 From a checkout:
 
@@ -33,7 +120,76 @@ From a checkout:
 uv tool install .
 ```
 
-Python 3.11+, no runtime dependencies.
+```bash
+judgeloop agents
+```
+
+### 3. Install and sign in to the agent CLIs
+
+Install only the agents you will use. Each must work headless on its own before
+judgeloop can drive it.
+
+**Claude Code**
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```bash
+claude auth login
+```
+
+Check: `claude -p "say hi"` prints a reply.
+
+**Antigravity CLI** (`agy`): install it as its documentation describes, then run `agy`
+once to sign in.
+
+Check: `agy models` lists models, and `agy -p "say hi"` prints a reply.
+
+**Grok Build**
+
+```bash
+curl -fsSL https://x.ai/cli/install.sh | bash
+```
+
+```bash
+grok login
+```
+
+On a machine without a browser, use `grok login --device-code`.
+
+Check: `grok -p "say hi"` prints a reply.
+
+### 4. Shared memory (optional): claude-mem
+
+```bash
+npx claude-mem install
+```
+
+The installer sets up the local worker and lets you pick which agents to connect. To
+connect one agent directly:
+
+```bash
+npx claude-mem install --ide antigravity
+```
+
+Check that the worker is running:
+
+```bash
+curl -s http://127.0.0.1:37701/api/health
+```
+
+An agent that claude-mem does not capture still gets the shared memory: judgeloop writes
+it to `memory.md` for every judge. Without claude-mem, judgeloop warns
+and runs without memory; `--no-memory` turns it off.
+
+### 5. First run
+
+In any git repository with a clean `HEAD`:
+
+```bash
+judgeloop run "Add a slugify(text) function with tests" --worker claude --judge agy --rounds 2
+```
 
 ## Use
 
