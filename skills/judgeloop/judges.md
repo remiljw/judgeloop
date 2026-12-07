@@ -4,6 +4,10 @@
 the skill's `argument-hint`. Run judgeloop from the folder the work is in. Exit code 2
 means an error: show its message.
 
+If you run commands in a sandbox (Codex does by default), run judgeloop outside it from the
+first try: ask for escalated permissions on that one command. The judges are agent CLIs that
+need the network and their own session folders, and fail inside the sandbox.
+
 ## Pick the judges
 
 1. If the request names judges, use them: one `--judge` per judge. Write each judge as
