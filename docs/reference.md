@@ -570,6 +570,22 @@ flowchart LR
 judgeloop never calls a model API itself. Every model call goes through an agent CLI, so
 each agent uses its own sign-in, tools, settings and plugins.
 
+## Add an agent
+
+Each agent is one `Adapter` in `skills/judgeloop/judgeloop/agents.py`. To add one, its CLI
+must run a prompt without a screen, stream its output as JSON lines, and resume a session.
+Add an entry to `ADAPTERS` with:
+
+| Field | What it gives judgeloop |
+|-------|-------------------------|
+| `name` | The name you use for it, as in `--judge NAME` |
+| `build` | The command to run as worker or judge, with the session and model flags. `_print_mode` covers CLIs that take the prompt with `-p` |
+| `parse_event` | The session id, the reply and whether the turn succeeded, from the JSON output |
+| `tool_call` | The tool call in an event, for the live progress lines |
+| `effort_flag` | The CLI's flag for low to max effort |
+
+Then add a sample of its output to the tests in `tests/`.
+
 ## Develop
 
 The code lives in `skills/judgeloop/`: the skill folder holds the `judgeloop` package and

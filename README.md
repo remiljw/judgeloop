@@ -17,6 +17,20 @@ There are no API keys to set: judgeloop runs the agents you already have.
 
 Prefer a plugin? See [plugin installs](docs/reference.md#plugin-installs).
 
+### Add shared memory (recommended)
+
+```bash
+npx claude-mem install
+```
+
+[claude-mem](https://github.com/thedotmack/claude-mem) records what your agents do. With it:
+
+- Judges check what your agent did, not only what it says it did.
+- All your agents share one memory, even though they come from different companies.
+- The next review remembers the last one, so settled points don't come back.
+
+judgeloop works without it too.
+
 ## Use
 
 When your agent finishes something, ask:
@@ -44,6 +58,20 @@ load tests. Its numbers were right. Three judges still sent it back:
 - **agy:** the old API was tested over HTTPS, the new one over plain HTTP.
 
 Claude fixed the report, and all three approved it in round 3.
+
+## Supported agents
+
+| Agent | Name to use |
+|-------|-------------|
+| Claude Code | `claude` |
+| Codex | `codex` |
+| Grok Build | `grok` |
+| Antigravity | `agy` |
+
+Any of them can do the work, and any of them can judge it.
+
+You can add other agents. If an agent runs from the command line and can print its output
+as JSON, write an adapter for it: see [add an agent](docs/reference.md#add-an-agent).
 
 ## Skills
 
