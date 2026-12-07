@@ -26,12 +26,12 @@ judgeloop installs as three skills for Claude Code, Codex, Grok and Antigravity:
 **For all your agents at once**, with [skills](https://github.com/vercel-labs/skills):
 
 ```bash
-npx skills add remiljw/judgeloop -g
+npx skills add remiljw/judgeloop
 ```
 
 It finds the agents installed on your machine and installs the skills for each. To pick
-them yourself, add `-a claude-code -a codex -a grok -a antigravity` (any of them). Without
-`-g`, the skills are installed for the current project only.
+them yourself, add `-a claude-code -a codex -a grok -a antigravity` (any of them). Add `-g`
+to install the skills for all your projects.
 
 ### Plugin installs
 

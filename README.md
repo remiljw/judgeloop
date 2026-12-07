@@ -9,7 +9,7 @@ approve.
 ## Install
 
 ```bash
-npx skills add remiljw/judgeloop -g
+npx skills add remiljw/judgeloop
 ```
 
 You need Python 3.11+, git, and the agents you want as judges, installed and signed in.
